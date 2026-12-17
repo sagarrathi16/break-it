@@ -400,4 +400,82 @@ describe('Overnight Run A readiness upgrades', () => {
       assertions: 2
     });
   });
+
+  it('exercises useTargetedRepro workflow path inside an isolated worktree', async () => {
+    const dir = makeTempDir('break-it-targeted-wf-');
+    const repoDir = join(dir, 'repo');
+    mkdirSync(join(repoDir, 'src'), { recursive: true });
+    mkdirSync(join(repoDir, 'test'), { recursive: true });
+    mkdirSync(join(repoDir, 'node_modules', 'vitest'), { recursive: true });
+    writeFileSync(join(repoDir, 'package.json'), JSON.stringify({ name: 'mini' }), 'utf8');
+    writeFileSync(join(repoDir, 'src', 'a.ts'), 'export function fn() { return 1; }\n', 'utf8');
+    const { spawnSync } = await import('node:child_process');
+    const git = (...args: string[]) => spawnSync('git', args, { cwd: repoDir, encoding: 'utf8', windowsHide: true });
+    git('init', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Test User');
+    git('add', 'package.json', 'src/a.ts');
+    git('commit', '-m', 'init');
+    const baseSha = git('rev-parse', 'HEAD').stdout.trim();
+
+    const store = new BreakItStore(join(dir, 't.sqlite'));
+    const ledger = new HashChainedLedger(join(dir, 't.jsonl'));
+    store.createRun({ runId: 'r-targ', kind: 'manual', baseSha, gateConditionsHash: '', vortexStatus: 'unavailable_free_org' });
+    const job = store.upsertJob({
+      jobId: 'j-targ',
+      runId: 'r-targ',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 1,
+      symbolName: 'fn',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: false,
+      state: 'discovered',
+      baseSha
+    });
+    try {
+      const out = await runCrashSafeJobWorkflow({
+        store,
+        ledger,
+        repoDir,
+        stateDir: dir,
+        job,
+        ticket: {
+          jobId: 'j-targ',
+          runId: 'r-targ',
+          pack: 'silent-failure',
+          filePath: 'src/a.ts',
+          line: 1,
+          symbolName: 'fn',
+          ruleId: 'AST_EMPTY_CATCH',
+          severity: 'high',
+          isPublicExport: false,
+          snippet: 'catch {}',
+          attackVector: 'ENOTDIR',
+          expectedContract: 'throw'
+        },
+        baselineTestSummary: null,
+        baselineGateConditionsHash: '',
+        sonarClient: null,
+        vortexActive: false,
+        offlineFallback: true,
+        useTargetedRepro: true,
+        tirionRunner: async () => ({
+          exitCode: 0,
+          outcome: 'completed',
+          finalText: "```ts\nimport { it, expect } from 'vitest';\nit('repro', () => { expect(1).toBe(1); });\n```",
+          sessionId: 's-synth',
+          usage: {},
+          attempts: 1,
+          durationMs: 10,
+          stderrExcerpt: ''
+        })
+      });
+      expect(out.executedSteps).toContain('breaker-repro');
+      expect(out.tirionCalls).toBe(1);
+    } finally {
+      store.close();
+      rmSync(join(dir, '.break-it-worktrees'), { recursive: true, force: true });
+    }
+  });
 });

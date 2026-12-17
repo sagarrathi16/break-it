@@ -171,7 +171,7 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
       reproEvidenceJson: JSON.stringify(repro),
       skipOrRejectReason: repro.reason
     });
-    return { job: currentJob, skippedSteps, executedSteps, repro, verdict: null, tirionCalls: 0 };
+    return { job: currentJob, skippedSteps, executedSteps, repro, verdict: null, tirionCalls };
   }
 
   currentJob = options.store.updateJob(currentJob.jobId, {
