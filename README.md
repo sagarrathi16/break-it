@@ -1,0 +1,65 @@
+# Break It
+
+> *"Your CI tests are green, yet real users and weird edge cases still break your app — **Break It** attacks your repo overnight like a picky judge, proves every real bug with a short failing test first, makes Tirion fix the real code, blocks cheating shortcuts, and hands you verified draft PRs plus a brutal morning roast."*
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE) [![Node >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933.svg)](./package.json) [![Omega](https://img.shields.io/badge/Omega-%40future--agi%2Fomega--core%201.4.2-2563eb.svg)](https://github.com/future-agi/omega) [![Tirion](https://img.shields.io/badge/Tirion-0.5.0.983-0f766e.svg)](https://tirioncode.com)
+
+```mermaid
+flowchart LR
+  A["1. Breaker (4 Picky-Judge Attack Packs, 0 LLM)"] --> B["2. Fixer (Tirion headless via Omega R52) + Bailiff (7-Gate Verifier + SonarQube + Omega R59)"]
+  B --> C["3. Auth-gated Draft PR + Nightly Judge Roast (ANSI / MD / HTML)"]
+```
+
+**[Architecture](./docs/engineering/architecture.md)** · **[PRD](./docs/product/PRD.md)** · **[Compliance Checklist](./docs/submission/compliance-checklist.md)** · **[`runs/` (Organic Shift Logs)](./runs/)** · **[`artifacts/` (Watermarked Self-Check)](./artifacts/)** · **[`reports/` (Morning Report)](./reports/)**
+
+Built for **WeMakeDevs Night Shift** (`Dec 17–23, 2026`) using **Tirion + SonarQube Cloud** (Sonar) and **Omega** (`@future-agi/*`, Future AGI).
+
+- **Target Testbed Candidate (Separate Public MIT Repo):** Scanned read-only against `bilalimamoglu/sift` (`59` suspects across **all 4 attack packs**: `bad-input=35`, `silent-failure=13`, `double-call-race=3`, `partial-failure-boundary=8`, `4` benign skips) and `productdevbook/misina` (`67` suspects). Fork the chosen repo separately and pin its `baseSha` in `.env` before launching Run A.
+- **Sonar Vortex Status:** `tirion vortex status` reported `disabled` (exit `1`) before SonarQube Cloud org setup — `Break It` integrates SonarQube Cloud's REST API directly with zero faked Vortex claims.
+- **AI Tools Disclosure (Rule 03):** **Antigravity (Gemini)** was used for planning, architecture docs, initial TypeScript scaffolding, and test verification alongside **Tirion (`0.5.0.983`)** (installed with verified Windows MXC process-container sandbox). Run A live fixes execute strictly through headless `tirion --prompt`.
+
+---
+
+## The 4 Picky-Judge Attack Packs (`src/actors/breaker.ts`)
+
+1. **Bad-Input Pack:** `null`, `""`, empty arrays, negative/huge numbers, malformed JSON, duplicate keys, weird Unicode on exported parsers & `JSON.parse`.
+2. **Silent-Failure Pack *(ex-`Loud Fail`)*:** `catch {}`, literal-return `catch` blocks, noop `.catch(() => {})`, ignored `Promise.allSettled` rejections, and SonarQube `S2486`/`S108`/`S3735` issues — classifying intentional cleanup catches as `benign_skip` (`0` LLM calls).
+3. **Double-Call & Race Pack:** Concurrent duplicate calls & mid-call `AbortSignal` against exported async functions touching caches, tokens, refreshes, or shared state.
+4. **Partial-Failure & Boundary Pack:** Multi-step local filesystem/config writes and boundary escapes **strictly inside an isolated `os.tmpdir()` scratch directory** (zero RCE or network exploit payloads).
+
+---
+
+## Quickstart (Node.js `>= 22.18.0`, Zero Docker, Zero Open Ports)
+
+```bash
+git clone https://github.com/sagarrathi16/break-it.git
+cd break-it
+cp .env.example .env
+npm ci
+npm run build
+npm run doctor
+npm run test:self-check
+npm run test:coverage
+npm run check:security
+```
+
+### CLI Subcommands
+
+| Command | Purpose |
+|---|---|
+| `node dist/cli/main.js doctor` | Checks Node `>=22.18.0`, Tirion binary + sandbox, Vortex status, SonarQube env, LLM keys, and Omega workflow graph |
+| `node dist/cli/main.js scan --repo <dir>` | Runs all 4 deterministic Breaker packs (`0` LLM calls) |
+| `node dist/cli/main.js shift --repo <dir> --epochs 8 --max-tirion-calls 16` | Launches unattended patrol shift (`Recipe 41` epochs, honest idle waits) |
+| `node dist/cli/main.js resume --run-id <id> --repo <dir>` | Reclaims dead PID locks and resumes from `node:sqlite` WAL checkpoints |
+| `node dist/cli/main.js report --run-id <id>` | Compiles **Nightly Judge Roast** (ANSI + `reports/morning-report.md` + static HTML) |
+| `node dist/cli/main.js promote --job <id> --repo <dir>` | Operator-authenticated Draft PR CLI (`NIGHTSHIFT_OPERATOR_TOKEN` SHA-256 + `timingSafeEqual` or `gh` maintainer review; zero bypass flags) |
+| `node dist/cli/main.js self-check` | Runs watermarked synthetic guardrail probes → `artifacts/self-check-report.json` (`Rule 09` separated from `runs/`) |
+
+---
+
+## Safety & Rule 09 Separation
+
+- **External Bailiff Verifier:** Lives outside target worktrees. Checks [config/protected-paths.json](./config/protected-paths.json) pre-test, scans diffs for skips/suppressions/env-cheats/silent swaps, runs Vitest `--allowOnly=false`, re-runs the exact repro test, enforces caller-safety `[CONTRACT CHANGE — NEEDS HUMAN]`, polls live SonarQube Cloud API for exact `headSha` + unchanged `gateConditionsHash`, and enforces Omega `Recipe 59` `decidePromotion` (rejecting `self_authored_grader`).
+- **Operator Control Gate:** Zero HTTP server, zero `--skip-gate` / `--no-verify` / `--force-promote` / `--approved-by` flags, live TOCTOU check, `BEGIN IMMEDIATE` CAS lock, and `push_intent` idempotency.
+- **No Unredacted Secrets / Tamper-Evident Ledger:** `.gitignore` blocks `.env*` and `.omega/subagent-sessions.json`. `redactor.ts` scrubs regex + exact env secrets before writes. `decisions.jsonl` uses LF endings (`.gitattributes`), SHA-256 chaining, and an external `{ lineCount, tailSha256 }` anchor.
+- **Rule 09 Separation:** Live Run A/B logs live solely in `runs/night-shift-*.jsonl`; synthetic guardrail probes live solely in `tests/adversarial-probes/` → `artifacts/self-check-report.json` stamped `SYNTHETIC SELF-TEST PROBE — VERIFIES GUARDRAIL, NOT LIVE TIRION OUTPUT`.
