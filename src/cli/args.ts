@@ -31,6 +31,8 @@ const ALLOWED_FLAGS = new Set<string>([
   'base-sha',
   'json',
   'offline-fallback',
+  'targeted-repro',
+  'auto-draft-pr-for-sonar',
   'dry-run',
   'pr-number',
   'repo-slug',

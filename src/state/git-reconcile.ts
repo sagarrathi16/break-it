@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { reclaimStaleGitIndexLock } from './locks.js';
 
 export interface CommandOutput {
@@ -84,6 +85,7 @@ export function ensureIsolatedWorktree(
   mkdirSync(dirname(worktreePath), { recursive: true });
 
   if (existsSync(join(worktreePath, '.git'))) {
+    ensureSharedNodeModules(repoDir, worktreePath);
     return { worktreePath, branchName };
   }
   if (existsSync(worktreePath)) {
@@ -100,7 +102,42 @@ export function ensureIsolatedWorktree(
   if (added.status !== 0) {
     throw new Error(`git worktree add failed for ${branchName}: ${added.stderr.trim()}`);
   }
+  ensureSharedNodeModules(repoDir, worktreePath);
   return { worktreePath, branchName };
+}
+
+export function ensureSharedNodeModules(repoDir: string, worktreePath: string): void {
+  const sourceModules = join(repoDir, 'node_modules');
+  const destModules = join(worktreePath, 'node_modules');
+  if (!existsSync(sourceModules) || existsSync(destModules)) {
+    return;
+  }
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  symlinkSync(sourceModules, destModules, linkType);
+}
+
+export function resolveVitestRunner(repoDir: string, targetRoot: string): {
+  vitestEntry: string;
+  cwd: string;
+  argsPrefix: string[];
+} {
+  const repoVitest = join(repoDir, 'node_modules', 'vitest', 'vitest.mjs');
+  const targetVitest = join(targetRoot, 'node_modules', 'vitest', 'vitest.mjs');
+  const localVitest = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..',
+    'node_modules',
+    'vitest',
+    'vitest.mjs'
+  );
+  if (existsSync(repoVitest)) {
+    return { vitestEntry: repoVitest, cwd: repoDir, argsPrefix: ['run', '--root', targetRoot] };
+  }
+  if (existsSync(targetVitest)) {
+    return { vitestEntry: targetVitest, cwd: targetRoot, argsPrefix: ['run'] };
+  }
+  return { vitestEntry: localVitest, cwd: targetRoot, argsPrefix: ['run'] };
 }
 
 export function resetWorktreeHard(
@@ -167,6 +204,9 @@ export function pushBranch(
   branchName: string,
   exec: ExecRunner = defaultExecRunner
 ): void {
+  if (branchName === 'main' || branchName === 'master' || !branchName.startsWith('break-it/')) {
+    throw new Error(`Refusing to push non-feature branch "${branchName}". Only break-it/* branches are allowed.`);
+  }
   const res = exec('git', ['push', '-u', 'origin', branchName], worktreePath);
   if (res.status !== 0) {
     throw new Error(`git push failed for ${branchName}: ${res.stderr.trim()}`);

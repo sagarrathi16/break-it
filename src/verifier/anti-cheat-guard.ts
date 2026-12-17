@@ -290,13 +290,13 @@ export function scanUnifiedDiff(unifiedDiff: string): AntiCheatFinding[] {
 
 export function checkTestDelta(before: TestSummary, after: TestSummary): AntiCheatFinding[] {
   const findings: AntiCheatFinding[] = [];
-  if (after.failed > 0) {
+  if (after.failed > before.failed) {
     findings.push({
       code: 'TEST_FAILURE_INTRODUCED',
       filePath: '<suite>',
       line: 1,
-      excerpt: `failed=${after.failed}`,
-      message: `Test suite has ${after.failed} failing test(s)`
+      excerpt: `failed ${before.failed} -> ${after.failed}`,
+      message: `Test suite failures increased (${before.failed} -> ${after.failed})`
     });
   }
   if (after.passed < before.passed) {

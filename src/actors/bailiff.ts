@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type {
   BailiffGateResult,
   BailiffVerdict,
@@ -15,18 +14,22 @@ import { HashChainedLedger } from '../logging/ledger.js';
 import { checkProtectedPaths, checkTestDelta, scanUnifiedDiff } from '../verifier/anti-cheat-guard.js';
 import { assessCallerSafety } from '../verifier/caller-safety.js';
 import { evaluateProofPromotion } from '../verifier/proof-kernel.js';
-import { getChangedFiles, getHeadSha, getUnifiedDiff, type ExecRunner } from '../state/git-reconcile.js';
+import { getChangedFiles, getHeadSha, getUnifiedDiff, resolveVitestRunner, type ExecRunner } from '../state/git-reconcile.js';
 
 export const BAILIFF_VERIFIER_ID = 'bailiff.verifier';
 export const FIXER_PRODUCER_ID = 'fixer.tirion';
 
 export interface BailiffOptions {
   worktreePath: string;
+  repoDir?: string;
   job: JobRecord;
   repro: ReproEvidence;
   baselineTestSummary: TestSummary | null;
   baselineGateConditionsHash: string;
   sonarClient: SonarCloudClient | null;
+  prNumber?: number | null;
+  sonarPollAttempts?: number;
+  sonarPollDelayMs?: number;
   ledger: HashChainedLedger;
   protectedGlobs?: readonly string[];
   execRunner?: ExecRunner;
@@ -59,28 +62,27 @@ function defaultParseVitestJson(jsonPath: string): TestSummary {
   };
 }
 
-function runVitestCommand(worktreePath: string, vitestArgs: readonly string[], timeoutMs: number) {
-  const targetVitest = join(worktreePath, 'node_modules', 'vitest', 'vitest.mjs');
-  const localVitest = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', 'vitest', 'vitest.mjs');
-  const vitestEntry = existsSync(targetVitest) ? targetVitest : localVitest;
-  return spawnSync(process.execPath, [vitestEntry, ...vitestArgs], {
-    cwd: worktreePath,
+function runVitestCommand(mainRepoDir: string, worktreePath: string, vitestArgs: readonly string[], timeoutMs: number) {
+  const vitest = resolveVitestRunner(mainRepoDir, worktreePath);
+  return spawnSync(process.execPath, [vitest.vitestEntry, ...vitest.argsPrefix, ...vitestArgs], {
+    cwd: vitest.cwd,
     encoding: 'utf8',
     windowsHide: true,
     timeout: timeoutMs
   });
 }
 
-function defaultTestRunner(worktreePath: string, reproTestPath: string): {
+function defaultTestRunner(mainRepoDir: string, worktreePath: string, reproTestPath: string): {
   reproExitCode: number;
   reproOutput: string;
   suiteSummary: TestSummary;
 } {
-  const reproRes = runVitestCommand(worktreePath, ['run', '--allowOnly=false', reproTestPath], 60_000);
+  const reproRes = runVitestCommand(mainRepoDir, worktreePath, ['--allowOnly=false', reproTestPath], 60_000);
   const jsonOut = join(worktreePath, '.break-it-vitest-summary.json');
   const suiteRes = runVitestCommand(
+    mainRepoDir,
     worktreePath,
-    ['run', '--allowOnly=false', '--reporter=json', `--outputFile=${jsonOut}`],
+    ['--allowOnly=false', '--reporter=json', `--outputFile=${jsonOut}`],
     120_000
   );
   const suiteSummary = existsSync(jsonOut)
@@ -139,7 +141,8 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
   }
 
   // Gate 3 & 4: Baseline test delta (--allowOnly=false) + exact red -> green re-attack proof.
-  const runTests = options.testRunner ?? defaultTestRunner;
+  const mainRepoDir = options.repoDir ?? options.worktreePath;
+  const runTests = options.testRunner ?? ((wt, rel) => defaultTestRunner(mainRepoDir, wt, rel));
   const testResult = runTests(options.worktreePath, options.repro.reproTestPath);
   const deltaFindings = options.baselineTestSummary
     ? checkTestDelta(options.baselineTestSummary, testResult.suiteSummary)
@@ -185,7 +188,27 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
   let sonarSnapshot: SonarGateSnapshot | null = null;
   if (options.sonarClient) {
     try {
-      sonarSnapshot = await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
+      const maxPolls = options.prNumber ? Math.max(1, options.sonarPollAttempts ?? 6) : 1;
+      const pollDelayMs = options.sonarPollDelayMs ?? 20_000;
+      for (let attempt = 1; attempt <= maxPolls; attempt += 1) {
+        sonarSnapshot = options.prNumber
+          ? await options.sonarClient.fetchPullRequestGateSnapshot(options.prNumber)
+          : await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
+        const matched =
+          sonarSnapshot.headSha.length > 0 &&
+          (sonarSnapshot.headSha === headSha ||
+            sonarSnapshot.headSha.startsWith(headSha) ||
+            headSha.startsWith(sonarSnapshot.headSha));
+        if (matched && sonarSnapshot.status !== 'NONE') {
+          break;
+        }
+        if (attempt < maxPolls) {
+          await new Promise((r) => setTimeout(r, pollDelayMs));
+        }
+      }
+      if (!sonarSnapshot) {
+        throw new Error('Empty SonarQube Cloud snapshot.');
+      }
       const shaMatches =
         sonarSnapshot.headSha === headSha ||
         sonarSnapshot.headSha.startsWith(headSha) ||

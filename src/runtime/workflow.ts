@@ -11,10 +11,17 @@ import type {
 } from '../types.js';
 import type { SonarCloudClient } from './sonar-client.js';
 import type { ExecRunner } from '../state/git-reconcile.js';
+import {
+  checkRemoteBranchExists,
+  createDraftPullRequest,
+  ensureIsolatedWorktree,
+  findExistingPullRequest,
+  pushBranch
+} from '../state/git-reconcile.js';
 import type { TirionRunnerOptions } from './tirion-runner.js';
 import { HashChainedLedger } from '../logging/ledger.js';
 import { BreakItStore } from '../state/store.js';
-import { runVitestRepro } from '../actors/breaker.js';
+import { runVitestRepro, synthesizeTargetedReproWithTirion } from '../actors/breaker.js';
 import { runFixerAttempt } from '../actors/fixer.js';
 import { runBailiffVerification } from '../actors/bailiff.js';
 import { exportTrajectRegressionEval } from '../verifier/proof-kernel.js';
@@ -52,6 +59,7 @@ export interface JobWorkflowOptions {
   store: BreakItStore;
   ledger: HashChainedLedger;
   repoDir: string;
+  repoSlug?: string;
   stateDir: string;
   artifactsDir?: string;
   job: JobRecord;
@@ -61,6 +69,9 @@ export interface JobWorkflowOptions {
   sonarClient: SonarCloudClient | null;
   vortexActive: boolean;
   offlineFallback?: boolean;
+  useTargetedRepro?: boolean;
+  autoDraftPrForSonar?: boolean;
+  sonarPollDelayMs?: number;
   execRunner?: ExecRunner;
   reproRunner?: (repoDir: string, ticket: SuspectTicket) => ReproEvidence;
   tirionRunner?: (options: TirionRunnerOptions) => Promise<TirionRunResult>;
@@ -111,15 +122,37 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
     return { job: currentJob, skippedSteps, executedSteps, repro: null, verdict: null, tirionCalls: 0 };
   }
 
-  // Step 2: Reproducer fault attack checkpoint (0 LLM calls)
+  // Step 2: Reproducer fault attack checkpoint
   let repro: ReproEvidence;
   if (checkpoints.has(2)) {
     repro = JSON.parse(checkpoints.get(2)!.payloadJson) as ReproEvidence;
     skippedSteps.push('breaker-repro');
     log(`Skipping completed step [breaker-repro] for ${currentJob.jobId}`);
   } else {
-    const runRepro = options.reproRunner ?? runVitestRepro;
-    repro = runRepro(options.repoDir, options.ticket);
+    if (options.useTargetedRepro && !options.reproRunner) {
+      const { worktreePath } = ensureIsolatedWorktree(
+        options.repoDir,
+        currentJob.jobId,
+        currentJob.baseSha,
+        options.execRunner
+      );
+      log(`Synthesizing targeted repro for ${currentJob.jobId} (${options.ticket.pack} ${options.ticket.filePath}:${options.ticket.line})`);
+      const synth = await synthesizeTargetedReproWithTirion({
+        worktreePath,
+        stateDir: options.stateDir,
+        ticket: options.ticket,
+        vortexActive: options.vortexActive,
+        tirionRunner: options.tirionRunner
+      });
+      tirionCalls += synth.attempts;
+      options.store.incrementTirionCalls(currentJob.runId, synth.attempts, synth.attempts * 3);
+      repro = synth.source
+        ? runVitestRepro(worktreePath, options.ticket, 25_000, synth.source, options.repoDir)
+        : runVitestRepro(worktreePath, options.ticket, 25_000, undefined, options.repoDir);
+    } else {
+      const runRepro = options.reproRunner ?? runVitestRepro;
+      repro = runRepro(options.repoDir, options.ticket);
+    }
     options.store.saveCheckpoint(currentJob.jobId, 2, 'breaker-repro', JSON.stringify(repro));
     executedSteps.push('breaker-repro');
     options.ledger.append('breaker_repro', {
@@ -220,15 +253,63 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
       verdict = JSON.parse(checkpoints.get(4)!.payloadJson) as BailiffVerdict;
       skippedSteps.push('bailiff-verify');
     } else {
+      let prNumberForSonar: number | null = null;
+      let openedPrUrl: string | null = currentJob.prUrl;
+      if (
+        options.autoDraftPrForSonar &&
+        options.sonarClient &&
+        headSha !== currentJob.baseSha &&
+        branchName.startsWith('break-it/')
+      ) {
+        try {
+          if (!checkRemoteBranchExists(options.repoDir, branchName, options.execRunner)) {
+            pushBranch(worktreePath, branchName, options.execRunner);
+          }
+          const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner);
+          if (existingPr) {
+            prNumberForSonar = existingPr.number;
+            openedPrUrl = existingPr.url;
+          } else {
+            const prBody = [
+              `## Break It — Overnight Draft Verification (\`${currentJob.jobId}\`)`,
+              '',
+              '> Draft PR opened on a feature branch strictly for live SonarQube Cloud analysis. **Never auto-merged.**',
+              `- Attack Pack: \`${options.ticket.pack}\``,
+              `- Target: \`${options.ticket.filePath}:${options.ticket.line}\` (\`${options.ticket.symbolName}\`)`,
+              `- Base -> Head SHA: \`${currentJob.baseSha.slice(0, 8)}\` -> \`${headSha.slice(0, 8)}\``
+            ].join('\n');
+            openedPrUrl = createDraftPullRequest(
+              worktreePath,
+              {
+                branchName,
+                title: `fix(${options.ticket.pack}): ${options.ticket.symbolName} (${currentJob.jobId})`,
+                body: prBody
+              },
+              options.execRunner
+            );
+            const afterPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner);
+            prNumberForSonar = afterPr?.number ?? null;
+          }
+          if (openedPrUrl) {
+            currentJob = options.store.updateJob(currentJob.jobId, { prUrl: openedPrUrl });
+          }
+          log(`Opened/adopted Draft PR #${prNumberForSonar ?? '?'} for live SonarQube Cloud verification: ${openedPrUrl ?? 'n/a'}`);
+        } catch (err) {
+          log(`Draft PR push/create for SonarQube skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
       log(`Running step [bailiff-verify] for ${currentJob.jobId} at ${headSha.slice(0, 8)}`);
       currentJob = options.store.updateJob(currentJob.jobId, { state: 'verifying' });
       verdict = await runBailiffVerification({
         worktreePath,
+        repoDir: options.repoDir,
         job: currentJob,
         repro,
         baselineTestSummary: options.baselineTestSummary,
         baselineGateConditionsHash: options.baselineGateConditionsHash,
         sonarClient: options.sonarClient,
+        prNumber: prNumberForSonar,
+        sonarPollDelayMs: options.sonarPollDelayMs,
         ledger: options.ledger,
         execRunner: options.execRunner,
         testRunner: options.testRunner,

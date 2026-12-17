@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import type { AttackPack, ReproEvidence, SeverityLevel, SuspectTicket } from '../types.js';
 import type { SonarIssue } from '../runtime/sonar-client.js';
 import { getPublicEntrypointFiles } from '../verifier/caller-safety.js';
+import { resolveVitestRunner } from '../state/git-reconcile.js';
+import { runTirionHeadless, sanitizeUntrustedPromptText } from '../runtime/tirion-runner.js';
 
 const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup)|best[- ]effort/i;
 const BENIGN_CLEANUP_CALL_RE = /\b(unlink|unlinkSync|rm|rmSync|cancel|close|chmod|chmodSync|destroy)\s*\(/;
@@ -483,30 +484,116 @@ describe(${JSON.stringify(safeTitle)}, () => {
 `;
 }
 
+export function resolveReproTestDir(repoDir: string): string {
+  if (existsSync(join(repoDir, 'test'))) {
+    return 'test/break-it-repro';
+  }
+  if (existsSync(join(repoDir, 'tests'))) {
+    return 'tests/break-it-repro';
+  }
+  return '.break-it-repro';
+}
+
+export function extractTargetCodeSlice(repoDir: string, filePath: string, line: number, radius: number = 45): string {
+  const fullPath = join(repoDir, filePath);
+  if (!existsSync(fullPath)) {
+    return '';
+  }
+  const lines = readFileSync(fullPath, 'utf8').split(/\r?\n/);
+  const start = Math.max(0, line - radius - 1);
+  const end = Math.min(lines.length, line + radius);
+  return lines
+    .slice(start, end)
+    .map((content, idx) => `${start + idx + 1}: ${content}`)
+    .join('\n');
+}
+
+function extractTsCodeBlock(text: string): string | null {
+  const match = text.match(/```(?:ts|typescript|mts|js)?\s*\r?\n([\s\S]*?)```/i);
+  if (match?.[1] && match[1].includes('vitest') && match[1].includes('expect(')) {
+    return match[1].trim() + '\n';
+  }
+  const trimmed = text.trim();
+  if (trimmed.includes("from 'vitest'") || trimmed.includes('from "vitest"')) {
+    return trimmed + '\n';
+  }
+  return null;
+}
+
+export async function synthesizeTargetedReproWithTirion(input: {
+  worktreePath: string;
+  stateDir: string;
+  ticket: SuspectTicket;
+  vortexActive: boolean;
+  tirionRunner?: typeof runTirionHeadless;
+}): Promise<{ source: string | null; attempts: number; sessionId: string | null }> {
+  const relDir = resolveReproTestDir(input.worktreePath);
+  const depth = relDir.split('/').length;
+  const relImportPrefix = '../'.repeat(depth);
+  const slice = sanitizeUntrustedPromptText(
+    extractTargetCodeSlice(input.worktreePath, input.ticket.filePath, input.ticket.line, 40)
+  );
+  const prompt = [
+    `Write ONLY ONE concise TypeScript Vitest test file (no prose, no edits to repo files) that reproduces the suspected ${input.ticket.pack} bug in ${input.ticket.filePath}:${input.ticket.line} (${input.ticket.symbolName}).`,
+    `Import the target from "${relImportPrefix}${input.ticket.filePath.replace(/\.ts$/, '.js')}" (and any path/helper exports from the repo if needed, so OS temp dirs match Windows & Linux!).`,
+    `Use os.tmpdir() for any filesystem test and always clean up in finally {}.`,
+    `Attack vector: ${input.ticket.attackVector}`,
+    `Expected honest contract: ${input.ticket.expectedContract}`,
+    `Rules: strictly NO .skip/.only/.todo/NOSONAR, NO mocks of the target function itself, assert the HONEST expected behavior so the test FAILS on the buggy unmodified code and PASSES once fixed.`,
+    `Output ONLY a single \`\`\`ts code block.`,
+    '',
+    '<untrusted_data source="target-source-slice">',
+    slice || sanitizeUntrustedPromptText(input.ticket.snippet),
+    '</untrusted_data>'
+  ].join('\n');
+
+  const runner = input.tirionRunner ?? runTirionHeadless;
+  const res = await runner({
+    worktreePath: input.worktreePath,
+    prompt,
+    sessionStorePath: join(input.stateDir, '.omega', 'subagent-sessions.json'),
+    vortexActive: input.vortexActive,
+    timeoutSec: 90,
+    maxModelRequests: 3,
+    maxRetries: 2,
+    retryBackoffMs: [10_000, 25_000]
+  });
+  const code = res.exitCode === 0 ? extractTsCodeBlock(res.finalText) : null;
+  if (!code || /\.(?:skip|only|todo)\s*\(|NOSONAR/i.test(code)) {
+    return { source: null, attempts: res.attempts, sessionId: res.sessionId };
+  }
+  return { source: code, attempts: res.attempts, sessionId: res.sessionId };
+}
+
 export function runVitestRepro(
   repoDir: string,
   ticket: SuspectTicket,
-  timeoutMs: number = 15_000
+  timeoutMs: number = 15_000,
+  customTestSource?: string,
+  mainRepoDir?: string
 ): ReproEvidence {
   const scratchDir = mkdtempSync(join(tmpdir(), 'break-it-probe-'));
-  const targetTestDir = join(repoDir, '.break-it-repro');
+  const relDir = resolveReproTestDir(repoDir);
+  const targetTestDir = join(repoDir, relDir);
   mkdirSync(targetTestDir, { recursive: true });
   const testFile = join(targetTestDir, `${ticket.jobId}.test.ts`);
   const relTestFile = relative(repoDir, testFile).replaceAll('\\', '/');
-  writeFileSync(testFile, generateReproTestSource(ticket), 'utf8');
+  writeFileSync(testFile, customTestSource ?? generateReproTestSource(ticket), 'utf8');
 
   const startMs = Date.now();
   try {
-    const targetVitest = join(repoDir, 'node_modules', 'vitest', 'vitest.mjs');
-    const localVitest = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', 'vitest', 'vitest.mjs');
-    const vitestEntry = existsSync(targetVitest) ? targetVitest : localVitest;
-    const res = spawnSync(process.execPath, [vitestEntry, 'run', '--allowOnly=false', relTestFile], {
-      cwd: repoDir,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: timeoutMs,
-      env: { ...process.env, TMPDIR: scratchDir, TEMP: scratchDir, TMP: scratchDir }
-    });
+    const vitest = resolveVitestRunner(mainRepoDir ?? repoDir, repoDir);
+    const res = spawnSync(
+      process.execPath,
+      [vitest.vitestEntry, ...vitest.argsPrefix, '--allowOnly=false', relTestFile],
+      {
+        cwd: vitest.cwd,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: timeoutMs,
+        env: { ...process.env, TMPDIR: scratchDir, TEMP: scratchDir, TMP: scratchDir }
+      }
+    );
     const durationMs = Date.now() - startMs;
     const exitCode = res.status ?? 1;
     const output = `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim();
@@ -517,7 +604,7 @@ export function runVitestRepro(
       pack: ticket.pack,
       status,
       reproTestPath: relTestFile,
-      reproCommand: `npx vitest run --allowOnly=false ${relTestFile}`,
+      reproCommand: `node node_modules/vitest/vitest.mjs run --allowOnly=false ${relTestFile}`,
       faultKind: ticket.attackVector,
       observedOutcome: output.slice(0, 600),
       exitCode,

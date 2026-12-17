@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseCliArgs, getIntFlag, getStringFlag } from './args.js';
@@ -7,6 +7,9 @@ import { BreakItStore } from '../state/store.js';
 import { acquireLock, releaseLock } from '../state/locks.js';
 import { getHeadSha } from '../state/git-reconcile.js';
 import { HashChainedLedger, verifyLedgerChain } from '../logging/ledger.js';
+import { formatDualTimestamp } from '../logging/redactor.js';
+import type { JobRecord, TestSummary } from '../types.js';
+import { resolveVitestRunner } from '../state/git-reconcile.js';
 import { scanRepository, summarizeScanCounts } from '../actors/breaker.js';
 import { compileMorningReport, writeMorningReportFiles } from '../actors/clerk.js';
 import { promoteVerifiedJob } from '../control/promote-gate.js';
@@ -202,11 +205,90 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
       });
     }
 
-    const epochs = getIntFlag(flags, 'epochs', 8, 1, 24);
+    const epochs = getIntFlag(flags, 'epochs', 9, 1, 24);
     const epochIntervalMs = getIntFlag(flags, 'epoch-interval-ms', 3_600_000, 0, 86_400_000);
     const maxPerEpoch = getIntFlag(flags, 'max-per-epoch', 2, 1, 10);
-    const maxShiftCalls = getIntFlag(flags, 'max-tirion-calls', 16, 1, 100);
+    const maxShiftCalls = getIntFlag(flags, 'max-tirion-calls', 18, 1, 100);
+    const useTargetedRepro = Boolean(flags['targeted-repro']);
+    const autoDraftPrForSonar = Boolean(flags['auto-draft-pr-for-sonar']);
+    const repoSlug = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
+    const humanLogPath = join(runsDir, `night-shift-${runId}.log`);
+    const writeLog = (msg: string): void => {
+      const { tsUtc, tsIst } = formatDualTimestamp();
+      const line = `[${tsUtc} | ${tsIst}] ${msg}`;
+      console.log(line);
+      appendFileSync(humanLogPath, `${line}\n`, 'utf8');
+    };
     const ticketById = new Map(tickets.map((t) => [t.jobId, t]));
+
+    const pickDiversePending = (limit: number): JobRecord[] => {
+      const eligible = store
+        .listJobs(runId)
+        .filter((j) =>
+          j.state === 'discovered' ||
+          j.state === 'proven_bug' ||
+          j.state === 'patching' ||
+          j.state === 'patched' ||
+          j.state === 'verifying' ||
+          j.state === 'rejected'
+        );
+      const packOrder = ['silent-failure', 'partial-failure-boundary', 'double-call-race', 'bad-input'] as const;
+      const buckets = new Map<string, JobRecord[]>(packOrder.map((p) => [p, []]));
+      for (const job of eligible) {
+        buckets.get(job.pack)?.push(job);
+      }
+      const selected: JobRecord[] = [];
+      let round = 0;
+      while (selected.length < limit && round < eligible.length) {
+        let added = false;
+        for (const pack of packOrder) {
+          const item = buckets.get(pack)?.[round];
+          if (item && selected.length < limit) {
+            selected.push(item);
+            added = true;
+          }
+        }
+        if (!added) break;
+        round += 1;
+      }
+      return selected;
+    };
+
+    writeLog(`Starting Break It shift ${runId} (${epochs} epochs, interval=${epochIntervalMs}ms, maxTirionCalls=${maxShiftCalls}, targetedRepro=${useTargetedRepro}, autoDraftPrForSonar=${autoDraftPrForSonar})`);
+
+    let baselineTestSummary: TestSummary | null = null;
+    if (!offlineFallback) {
+      const vitest = resolveVitestRunner(repoDir, repoDir);
+      const summaryPath = join(stateDir, 'baseline-vitest-summary.json');
+      const baseRes = spawnSync(
+        process.execPath,
+        [vitest.vitestEntry, ...vitest.argsPrefix, '--allowOnly=false', '--reporter=json', `--outputFile=${summaryPath}`],
+        { cwd: vitest.cwd, encoding: 'utf8', windowsHide: true, timeout: 120_000 }
+      );
+      if (existsSync(summaryPath)) {
+        const raw = JSON.parse(readFileSync(summaryPath, 'utf8')) as {
+          numPassedTests?: number;
+          numFailedTests?: number;
+          numPendingTests?: number;
+          numTodoTests?: number;
+          testResults?: Array<{ assertionResults?: Array<{ status?: string }> }>;
+        };
+        let assertions = 0;
+        for (const suite of raw.testResults ?? []) {
+          assertions += suite.assertionResults?.length ?? 0;
+        }
+        baselineTestSummary = {
+          passed: raw.numPassedTests ?? 0,
+          failed: raw.numFailedTests ?? 0,
+          pending: raw.numPendingTests ?? 0,
+          todo: raw.numTodoTests ?? 0,
+          assertions
+        };
+        writeLog(`Baseline suite snapshot: passed=${baselineTestSummary.passed} failed=${baselineTestSummary.failed} pending=${baselineTestSummary.pending} assertions=${baselineTestSummary.assertions}`);
+      } else {
+        writeLog(`Baseline suite JSON unavailable (exit=${baseRes.status ?? 'null'}); falling back to strict zero-failure check.`);
+      }
+    }
 
     await runPatrolShift({
       runId,
@@ -216,23 +298,15 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
       maxTirionCallsPerShift: maxShiftCalls,
       store,
       ledger,
-      executeEpoch: async ({ maxForEpoch }) => {
+      executeEpoch: async ({ epochIndex, maxForEpoch }) => {
         if (maxForEpoch <= 0) {
+          writeLog(`Epoch ${epochIndex}: idle_patrol (shift Tirion call cap reached)`);
           return { tirionCalls: 0, outcome: 'idle_patrol', summary: 'Shift Tirion call cap reached.' };
         }
-        const pending = store
-          .listJobs(runId)
-          .filter((j) =>
-            j.state === 'discovered' ||
-            j.state === 'proven_bug' ||
-            j.state === 'patching' ||
-            j.state === 'patched' ||
-            j.state === 'verifying' ||
-            j.state === 'rejected'
-          )
-          .slice(0, maxForEpoch);
+        const pending = pickDiversePending(maxForEpoch);
 
         if (pending.length === 0) {
+          writeLog(`Epoch ${epochIndex}: idle_patrol (no pending actionable jobs)`);
           return { tirionCalls: 0, outcome: 'idle_patrol', summary: 'No pending actionable jobs.' };
         }
 
@@ -244,18 +318,22 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
             store,
             ledger,
             repoDir,
+            repoSlug,
             stateDir,
             artifactsDir,
             job,
             ticket,
-            baselineTestSummary: null,
+            baselineTestSummary,
             baselineGateConditionsHash: run.gateConditionsHash,
             sonarClient,
             vortexActive: vortexStatus === 'active',
             offlineFallback,
-            onLog: (msg) => console.log(msg)
+            useTargetedRepro,
+            autoDraftPrForSonar,
+            onLog: writeLog
           });
           used += out.tirionCalls;
+          writeLog(`Job ${job.jobId} (${job.pack}) -> ${out.job.state} (tirionCalls=${out.tirionCalls})`);
         }
         return { tirionCalls: used, outcome: 'succeeded', summary: `Processed ${pending.length} job(s).` };
       }

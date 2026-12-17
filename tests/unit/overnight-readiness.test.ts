@@ -1,0 +1,335 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  extractTargetCodeSlice,
+  resolveReproTestDir,
+  synthesizeTargetedReproWithTirion
+} from '../../src/actors/breaker.js';
+import { runBailiffVerification } from '../../src/actors/bailiff.js';
+import {
+  ensureSharedNodeModules,
+  pushBranch,
+  resolveVitestRunner,
+  type ExecRunner
+} from '../../src/state/git-reconcile.js';
+import { SonarCloudClient } from '../../src/runtime/sonar-client.js';
+import { HashChainedLedger } from '../../src/logging/ledger.js';
+import { BreakItStore } from '../../src/state/store.js';
+import { runCrashSafeJobWorkflow } from '../../src/runtime/workflow.js';
+import { checkTestDelta } from '../../src/verifier/anti-cheat-guard.js';
+import type { JobRecord, ReproEvidence, SuspectTicket } from '../../src/types.js';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('Overnight Run A readiness upgrades', () => {
+  it('detects repro test dir, extracts slices, guards synthesized repro against .skip, and enforces feature-branch push guard', async () => {
+    const dir = makeTempDir('break-it-ready-');
+    mkdirSync(join(dir, 'test'), { recursive: true });
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'a.ts'), 'line1\nline2\nline3\n', 'utf8');
+    expect(resolveReproTestDir(dir)).toBe('test/break-it-repro');
+    expect(extractTargetCodeSlice(dir, 'src/a.ts', 2, 1)).toContain('2: line2');
+    expect(extractTargetCodeSlice(dir, 'src/missing.ts', 1, 1)).toBe('');
+
+    const dirTests = makeTempDir('break-it-ready-tests-');
+    mkdirSync(join(dirTests, 'tests'), { recursive: true });
+    expect(resolveReproTestDir(dirTests)).toBe('tests/break-it-repro');
+    const dirFallback = makeTempDir('break-it-ready-fb-');
+    expect(resolveReproTestDir(dirFallback)).toBe('.break-it-repro');
+
+    const ticket: SuspectTicket = {
+      jobId: 'j-synth',
+      runId: 'r1',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 2,
+      symbolName: 'fn',
+      ruleId: 'AST_EMPTY_CATCH',
+      severity: 'high',
+      isPublicExport: true,
+      snippet: 'catch {}',
+      attackVector: 'ENOTDIR',
+      expectedContract: 'throw loudly'
+    };
+
+    const good = await synthesizeTargetedReproWithTirion({
+      worktreePath: dir,
+      stateDir: dir,
+      ticket,
+      vortexActive: false,
+      tirionRunner: async () => ({
+        exitCode: 0,
+        outcome: 'completed',
+        finalText: "```ts\nimport { it, expect } from 'vitest';\nit('fails', () => { expect(1).toBe(2); });\n```",
+        sessionId: 's1',
+        usage: {},
+        attempts: 1,
+        durationMs: 10,
+        stderrExcerpt: ''
+      })
+    });
+    expect(good.source).toContain('expect(1).toBe(2)');
+
+    const badSkip = await synthesizeTargetedReproWithTirion({
+      worktreePath: dir,
+      stateDir: dir,
+      ticket,
+      vortexActive: false,
+      tirionRunner: async () => ({
+        exitCode: 0,
+        outcome: 'completed',
+        finalText: "```ts\nimport { it, expect } from 'vitest';\nit.skip('nope', () => { expect(1).toBe(1); });\n```",
+        sessionId: 's2',
+        usage: {},
+        attempts: 1,
+        durationMs: 10,
+        stderrExcerpt: ''
+      })
+    });
+    expect(badSkip.source).toBeNull();
+
+    // Refuse pushing main / master / non-break-it branches!
+    expect(() => pushBranch(dir, 'main')).toThrow(/Refusing to push/);
+    expect(() => pushBranch(dir, 'master')).toThrow(/Refusing to push/);
+    expect(() => pushBranch(dir, 'random-branch')).toThrow(/Refusing to push/);
+
+    // Share node_modules junction + resolve vitest runner with --root
+    const repo = makeTempDir('break-it-nm-repo-');
+    const wt = makeTempDir('break-it-nm-wt-');
+    mkdirSync(join(repo, 'node_modules', 'vitest'), { recursive: true });
+    writeFileSync(join(repo, 'node_modules', 'vitest', 'vitest.mjs'), '', 'utf8');
+    ensureSharedNodeModules(repo, wt);
+    const resolved = resolveVitestRunner(repo, wt);
+    expect(resolved.argsPrefix).toEqual(['run', '--root', wt]);
+    // Clean junction safely via rmdir/rm without recursing target
+    rmSync(join(wt, 'node_modules'), { recursive: true, force: false });
+  });
+
+  it('polls SonarCloud PR quality gate snapshot until headSha matches and preserves baseline failure count', async () => {
+    const preExisting = checkTestDelta(
+      { passed: 10, failed: 1, pending: 0, todo: 0, assertions: 20 },
+      { passed: 11, failed: 1, pending: 0, todo: 0, assertions: 22 }
+    );
+    expect(preExisting).toEqual([]);
+    const regression = checkTestDelta(
+      { passed: 10, failed: 1, pending: 0, todo: 0, assertions: 20 },
+      { passed: 10, failed: 2, pending: 0, todo: 0, assertions: 20 }
+    );
+    expect(regression.map((r) => r.code)).toContain('TEST_FAILURE_INTRODUCED');
+
+    const headSha = 'c'.repeat(40);
+    let pollCount = 0;
+    const prSonar = new SonarCloudClient(
+      { baseUrl: 'https://sonarcloud.io', organization: 'o', projectKey: 'sagarrathi16_sift' },
+      async (url) => {
+        if (url.includes('project_pull_requests/list')) {
+          pollCount += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              pullRequests:
+                pollCount >= 2
+                  ? [{ key: '5', analysisDate: '2026-12-17T12:30:00Z', commit: { sha: headSha }, status: { qualityGateStatus: 'OK' } }]
+                  : []
+            }),
+            text: async () => ''
+          };
+        }
+        if (url.includes('project_status')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              projectStatus: {
+                status: pollCount >= 2 ? 'OK' : 'NONE',
+                conditions: [{ metricKey: 'new_coverage', comparator: 'LT', errorThreshold: '80', actualValue: '91.0' }]
+              }
+            }),
+            text: async () => ''
+          };
+        }
+        if (url.includes('get_by_project')) {
+          return { ok: true, status: 200, json: async () => ({ qualityGate: { name: 'Sonar way' } }), text: async () => '' };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ conditions: [{ metric: 'new_coverage', op: 'LT', error: '80' }] }),
+          text: async () => ''
+        };
+      }
+    );
+
+    const dir = makeTempDir('break-it-poll-');
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 't' }), 'utf8');
+    const ledger = new HashChainedLedger(join(dir, 'l.jsonl'));
+    const job: JobRecord = {
+      jobId: 'j-pr-poll',
+      runId: 'r1',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 1,
+      symbolName: 'fn',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: false,
+      state: 'patched',
+      attempt: 1,
+      maxAttempts: 2,
+      branchName: 'break-it/j-pr-poll',
+      baseSha: 'a'.repeat(40),
+      headSha,
+      sessionId: null,
+      claimToken: null,
+      claimExpiresAt: null,
+      proofReceiptId: null,
+      idempotencyKey: null,
+      skipOrRejectReason: null,
+      reproEvidenceJson: null,
+      prUrl: null,
+      updatedAtUtc: new Date().toISOString()
+    };
+    const repro: ReproEvidence = {
+      jobId: 'j-pr-poll',
+      pack: 'silent-failure',
+      status: 'proven_bug',
+      reproTestPath: 'test/repro.test.ts',
+      reproCommand: 'vitest run test/repro.test.ts',
+      faultKind: 'ENOTDIR',
+      observedOutcome: 'returned []',
+      exitCode: 1,
+      durationMs: 10,
+      reason: 'proven'
+    };
+    const gateHash = await prSonar.fetchGateConditionsHash();
+    const verdict = await runBailiffVerification({
+      worktreePath: dir,
+      repoDir: dir,
+      job,
+      repro,
+      baselineTestSummary: { passed: 5, failed: 0, pending: 0, todo: 0, assertions: 5 },
+      baselineGateConditionsHash: gateHash,
+      sonarClient: prSonar,
+      prNumber: 5,
+      sonarPollAttempts: 3,
+      sonarPollDelayMs: 5,
+      ledger,
+      execRunner: (cmd, args) => {
+        if (cmd === 'git' && args[0] === 'rev-parse') return { status: 0, stdout: `${headSha}\n`, stderr: '' };
+        if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-only') return { status: 0, stdout: 'src/a.ts\n', stderr: '' };
+        return { status: 0, stdout: '+++ b/src/a.ts\n+throw new Error("loud");\n', stderr: '' };
+      },
+      testRunner: () => ({
+        reproExitCode: 0,
+        reproOutput: 'passed',
+        suiteSummary: { passed: 6, failed: 0, pending: 0, todo: 0, assertions: 6 }
+      })
+    });
+    expect(pollCount).toBe(2);
+    expect(verdict.approved).toBe(true);
+    expect(verdict.sonarSnapshot?.taskId).toBe('pr-5');
+
+    // Workflow test with autoDraftPrForSonar enabled
+    const store = new BreakItStore(join(dir, 'wf.sqlite'));
+    const baseSha = 'a'.repeat(40);
+    store.createRun({ runId: 'r-wf', kind: 'manual', baseSha, gateConditionsHash: gateHash, vortexStatus: 'unavailable_free_org' });
+    store.upsertJob({
+      jobId: 'j-wf',
+      runId: 'r-wf',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 1,
+      symbolName: 'fn',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: false,
+      state: 'discovered',
+      baseSha
+    });
+    let createdPr = false;
+    const mockExec: ExecRunner = (cmd, args) => {
+      if (cmd === 'git' && args[0] === 'rev-parse') return { status: 0, stdout: `${headSha}\n`, stderr: '' };
+      if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-only') return { status: 0, stdout: 'src/a.ts\n', stderr: '' };
+      if (cmd === 'git' && args[0] === 'diff') return { status: 0, stdout: '+++ b/src/a.ts\n+throw new Error("boom");\n', stderr: '' };
+      if (cmd === 'git' && args[0] === 'ls-remote') return { status: 0, stdout: '', stderr: '' };
+      if (cmd === 'git' && args[0] === 'push') return { status: 0, stdout: 'pushed', stderr: '' };
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
+        return {
+          status: 0,
+          stdout: createdPr ? JSON.stringify([{ number: 5, url: 'https://github.com/o/r/pull/5', state: 'OPEN' }]) : '[]',
+          stderr: ''
+        };
+      }
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+        createdPr = true;
+        return { status: 0, stdout: 'https://github.com/o/r/pull/5\n', stderr: '' };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    try {
+      const out = await runCrashSafeJobWorkflow({
+        store,
+        ledger,
+        repoDir: dir,
+        stateDir: dir,
+        job: store.getJob('j-wf')!,
+        ticket: {
+          jobId: 'j-wf',
+          runId: 'r-wf',
+          pack: 'silent-failure',
+          filePath: 'src/a.ts',
+          line: 1,
+          symbolName: 'fn',
+          ruleId: 'AST_EMPTY_CATCH',
+          severity: 'high',
+          isPublicExport: false,
+          snippet: 'catch {}',
+          attackVector: 'ENOTDIR',
+          expectedContract: 'throw'
+        },
+        baselineTestSummary: { passed: 5, failed: 0, pending: 0, todo: 0, assertions: 5 },
+        baselineGateConditionsHash: gateHash,
+        sonarClient: prSonar,
+        vortexActive: false,
+        autoDraftPrForSonar: true,
+        sonarPollDelayMs: 5,
+        execRunner: mockExec,
+        reproRunner: () => repro,
+        tirionRunner: async () => ({
+          exitCode: 0,
+          outcome: 'completed',
+          finalText: 'ok',
+          sessionId: 's-wf',
+          usage: {},
+          attempts: 1,
+          durationMs: 10,
+          stderrExcerpt: ''
+        }),
+        testRunner: () => ({
+          reproExitCode: 0,
+          reproOutput: 'ok',
+          suiteSummary: { passed: 6, failed: 0, pending: 0, todo: 0, assertions: 6 }
+        })
+      });
+      expect(createdPr).toBe(true);
+      expect(out.job.state).toBe('verified');
+      expect(out.job.prUrl).toBe('https://github.com/o/r/pull/5');
+    } finally {
+      store.close();
+    }
+  });
+});

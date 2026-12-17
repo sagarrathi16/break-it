@@ -147,6 +147,44 @@ export class SonarCloudClient {
     };
   }
 
+  async fetchPullRequestGateSnapshot(prNumber: number): Promise<SonarGateSnapshot> {
+    const prKey = encodeURIComponent(String(prNumber));
+    const listData = await this.getJson<{
+      pullRequests?: Array<{
+        key?: string;
+        analysisDate?: string;
+        commit?: { sha?: string };
+        status?: { qualityGateStatus?: 'OK' | 'ERROR' | 'WARN' | 'NONE' };
+      }>;
+    }>(`/api/project_pull_requests/list?project=${encodeURIComponent(this.config.projectKey)}`);
+
+    const matchingPr = (listData.pullRequests ?? []).find((pr) => pr.key === String(prNumber));
+    const statusData = await this.getJson<{
+      projectStatus?: {
+        status?: 'OK' | 'ERROR' | 'WARN' | 'NONE';
+        conditions?: Array<{ metricKey?: string; comparator?: string; errorThreshold?: string; actualValue?: string }>;
+      };
+    }>(`/api/qualitygates/project_status?projectKey=${encodeURIComponent(this.config.projectKey)}&pullRequest=${prKey}`);
+
+    const conditions = statusData.projectStatus?.conditions ?? [];
+    const gateConditionsHash = await this.fetchGateConditionsHash();
+    const coverageCond = conditions.find((c) => c.metricKey === 'new_coverage' || c.metricKey === 'coverage');
+    const newIssuesCond = conditions.find((c) => c.metricKey === 'new_violations');
+    const coveragePct = coverageCond?.actualValue ? Number.parseFloat(coverageCond.actualValue) : null;
+    const newIssuesCount = newIssuesCond?.actualValue ? Number.parseInt(newIssuesCond.actualValue, 10) : null;
+
+    return {
+      status: statusData.projectStatus?.status ?? matchingPr?.status?.qualityGateStatus ?? 'NONE',
+      taskId: matchingPr ? `pr-${matchingPr.key}` : null,
+      analysisDate: matchingPr?.analysisDate ?? null,
+      headSha: matchingPr?.commit?.sha ?? '',
+      gateConditionsHash,
+      coveragePct: coveragePct !== null && Number.isFinite(coveragePct) ? coveragePct : null,
+      newIssuesCount: newIssuesCount !== null && Number.isFinite(newIssuesCount) ? newIssuesCount : null,
+      url: `${this.config.baseUrl}/dashboard?id=${encodeURIComponent(this.config.projectKey)}&pullRequest=${prKey}`
+    };
+  }
+
   async fetchIssues(rules: readonly string[] = ['typescript:S2486', 'typescript:S108', 'typescript:S3735']): Promise<SonarIssue[]> {
     const query = [
       `componentKeys=${encodeURIComponent(this.config.projectKey)}`,
