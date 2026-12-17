@@ -1,0 +1,197 @@
+import { createHash } from 'node:crypto';
+import type { SonarGateSnapshot, VortexStatus } from '../types.js';
+
+export interface SonarConfig {
+  baseUrl: string;
+  organization: string;
+  projectKey: string;
+  token?: string;
+}
+
+export interface SonarIssue {
+  key: string;
+  rule: string;
+  severity: string;
+  component: string;
+  line: number;
+  message: string;
+  type: string;
+  status: string;
+}
+
+export interface SonarGateCondition {
+  metricKey: string;
+  comparator: string;
+  errorThreshold: string;
+}
+
+export function computeGateConditionsHash(conditions: readonly SonarGateCondition[]): string {
+  const normalized = [...conditions]
+    .map((c) => `${c.metricKey}:${c.comparator}:${c.errorThreshold}`)
+    .sort()
+    .join('\n');
+  return createHash('sha256').update(normalized, 'utf8').digest('hex');
+}
+
+function buildAuthHeaders(token?: string): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token && token.length > 0) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export interface FetchLikeResponse {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}
+
+export type FetchLike = (url: string, init?: { headers?: Record<string, string> }) => Promise<FetchLikeResponse>;
+
+export class SonarCloudClient {
+  private readonly config: SonarConfig;
+  private readonly fetchImpl: FetchLike;
+
+  constructor(config: SonarConfig, fetchImpl: FetchLike = fetch as FetchLike) {
+    this.config = {
+      ...config,
+      baseUrl: config.baseUrl.replace(/\/+$/, '')
+    };
+    this.fetchImpl = fetchImpl;
+  }
+
+  getProjectUrl(): string {
+    return `${this.config.baseUrl}/dashboard?id=${encodeURIComponent(this.config.projectKey)}`;
+  }
+
+  private async getJson<T>(path: string): Promise<T> {
+    const url = `${this.config.baseUrl}${path}`;
+    const res = await this.fetchImpl(url, { headers: buildAuthHeaders(this.config.token) });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`SonarQube Cloud API HTTP ${res.status} for ${path}: ${body.slice(0, 200)}`);
+    }
+    return (await res.json()) as T;
+  }
+
+  async fetchGateConditionsHash(): Promise<string> {
+    const data = await this.getJson<{
+      qualityGate?: {
+        conditions?: Array<{ metric?: string; op?: string; error?: string }>;
+      };
+    }>(`/api/qualitygates/get_by_project?project=${encodeURIComponent(this.config.projectKey)}`);
+    const rawGate = await this.getJson<{ name?: string }>(
+      `/api/qualitygates/get_by_project?project=${encodeURIComponent(this.config.projectKey)}`
+    );
+    const gateName = rawGate.name ?? data.qualityGate?.conditions?.[0]?.metric ?? 'Sonar way';
+    const details = await this.getJson<{
+      conditions?: Array<{ metric?: string; op?: string; error?: string }>;
+    }>(`/api/qualitygates/show?name=${encodeURIComponent(gateName)}`);
+    const conditions: SonarGateCondition[] = (details.conditions ?? []).map((c) => ({
+      metricKey: c.metric ?? '',
+      comparator: c.op ?? '',
+      errorThreshold: c.error ?? ''
+    }));
+    return computeGateConditionsHash(conditions);
+  }
+
+  async fetchGateSnapshot(headSha: string, branch?: string): Promise<SonarGateSnapshot> {
+    const branchParam = branch ? `&branch=${encodeURIComponent(branch)}` : '';
+    const statusData = await this.getJson<{
+      projectStatus?: {
+        status?: 'OK' | 'ERROR' | 'WARN' | 'NONE';
+        conditions?: Array<{ metricKey?: string; comparator?: string; errorThreshold?: string; status?: string; actualValue?: string }>;
+      };
+    }>(`/api/qualitygates/project_status?projectKey=${encodeURIComponent(this.config.projectKey)}${branchParam}`);
+
+    const analysesData = await this.getJson<{
+      analyses?: Array<{ key?: string; date?: string; revision?: string }>;
+    }>(`/api/project_analyses/search?project=${encodeURIComponent(this.config.projectKey)}&ps=10`);
+
+    const matchingAnalysis = (analysesData.analyses ?? []).find(
+      (a) => a.revision && (a.revision === headSha || a.revision.startsWith(headSha) || headSha.startsWith(a.revision))
+    );
+
+    const conditions = statusData.projectStatus?.conditions ?? [];
+    const gateConditionsHash = computeGateConditionsHash(
+      conditions.map((c) => ({
+        metricKey: c.metricKey ?? '',
+        comparator: c.comparator ?? '',
+        errorThreshold: c.errorThreshold ?? ''
+      }))
+    );
+
+    const coverageCond = conditions.find((c) => c.metricKey === 'new_coverage' || c.metricKey === 'coverage');
+    const newIssuesCond = conditions.find((c) => c.metricKey === 'new_violations');
+
+    const coveragePct = coverageCond?.actualValue ? Number.parseFloat(coverageCond.actualValue) : null;
+    const newIssuesCount = newIssuesCond?.actualValue ? Number.parseInt(newIssuesCond.actualValue, 10) : null;
+
+    return {
+      status: statusData.projectStatus?.status ?? 'NONE',
+      taskId: matchingAnalysis?.key ?? null,
+      analysisDate: matchingAnalysis?.date ?? null,
+      headSha: matchingAnalysis?.revision ?? headSha,
+      gateConditionsHash,
+      coveragePct: coveragePct !== null && Number.isFinite(coveragePct) ? coveragePct : null,
+      newIssuesCount: newIssuesCount !== null && Number.isFinite(newIssuesCount) ? newIssuesCount : null,
+      url: this.getProjectUrl()
+    };
+  }
+
+  async fetchIssues(rules: readonly string[] = ['typescript:S2486', 'typescript:S108', 'typescript:S3735']): Promise<SonarIssue[]> {
+    const query = [
+      `componentKeys=${encodeURIComponent(this.config.projectKey)}`,
+      `organization=${encodeURIComponent(this.config.organization)}`,
+      `rules=${encodeURIComponent(rules.join(','))}`,
+      'resolved=false',
+      'ps=100'
+    ].join('&');
+
+    const data = await this.getJson<{
+      issues?: Array<{
+        key?: string;
+        rule?: string;
+        severity?: string;
+        component?: string;
+        line?: number;
+        message?: string;
+        type?: string;
+        status?: string;
+      }>;
+    }>(`/api/issues/search?${query}`);
+
+    return (data.issues ?? []).map((issue) => ({
+      key: issue.key ?? '',
+      rule: issue.rule ?? '',
+      severity: issue.severity ?? 'INFO',
+      component: issue.component ?? '',
+      line: issue.line ?? 1,
+      message: issue.message ?? '',
+      type: issue.type ?? 'CODE_SMELL',
+      status: issue.status ?? 'OPEN'
+    }));
+  }
+}
+
+export function interpretVortexStatusExitCode(exitCode: number): VortexStatus {
+  if (exitCode === 0) return 'active';
+  if (exitCode === 1) return 'unavailable_free_org';
+  return 'error';
+}
+
+export function loadSonarConfigFromEnv(): SonarConfig | null {
+  const organization = process.env.SONAR_ORG?.trim();
+  const projectKey = process.env.SONAR_PROJECT_KEY?.trim();
+  if (!organization || !projectKey) {
+    return null;
+  }
+  return {
+    baseUrl: process.env.SONAR_HOST_URL?.trim() || 'https://sonarcloud.io',
+    organization,
+    projectKey,
+    token: process.env.SONAR_TOKEN?.trim() || undefined
+  };
+}
