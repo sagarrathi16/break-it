@@ -14,7 +14,7 @@ function canonicalize(value: unknown): string {
     return `[${value.map((v) => canonicalize(v)).join(',')}]`;
   }
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record).sort((a, b) => a.localeCompare(b));
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalize(record[k])}`).join(',')}}`;
 }
 

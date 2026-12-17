@@ -28,7 +28,7 @@ export interface SonarGateCondition {
 export function computeGateConditionsHash(conditions: readonly SonarGateCondition[]): string {
   const normalized = [...conditions]
     .map((c) => `${c.metricKey}:${c.comparator}:${c.errorThreshold}`)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join('\n');
   return createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
@@ -55,9 +55,13 @@ export class SonarCloudClient {
   private readonly fetchImpl: FetchLike;
 
   constructor(config: SonarConfig, fetchImpl: FetchLike = fetch as FetchLike) {
+    let cleanBaseUrl = config.baseUrl;
+    while (cleanBaseUrl.endsWith('/')) {
+      cleanBaseUrl = cleanBaseUrl.slice(0, -1);
+    }
     this.config = {
       ...config,
-      baseUrl: config.baseUrl.replace(/\/+$/, '')
+      baseUrl: cleanBaseUrl
     };
     this.fetchImpl = fetchImpl;
   }

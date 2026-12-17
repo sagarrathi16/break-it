@@ -104,18 +104,18 @@ const LINE_RULES: readonly LineRule[] = [
   },
   {
     code: 'PROMISE_CATCH_NOOP',
-    regex: /\.catch\s*\(\s*\([^)]*\)\s*=>\s*(\{\s*\}|undefined|null|\[\s*\]|\{\s*\}|false|0|''|"")\s*\)/,
+    regex: /\.catch\s*\(\s*\([^)]*\)\s*=>\s*(?:\{\s*\}|undefined|null|\[\s*\]|false|0|''|"")\s*\)/,
     message: 'Silent .catch() swallowing rejection added'
   },
   {
     code: 'PROMISE_THEN_NOOP',
-    regex: /\.then\s*\([^,]+,\s*\([^)]*\)\s*=>\s*(\{\s*\}|undefined|null|\[\s*\]|false|0|''|"")\s*\)/,
+    regex: /\.then\s*\([^,]+,\s*\([^)]*\)\s*=>\s*(?:\{\s*\}|undefined|null|\[\s*\]|false|0|''|"")\s*\)/,
     message: 'Silent .then(_, noop) rejection handler added'
   }
 ];
 
 function isTestFile(filePath: string): boolean {
-  return /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(filePath);
+  return /(?:(?:^|\/)(?:tests?|__tests__)\/)|(?:\.(?:test|spec)\.[cm]?[jt]sx?$)/.test(filePath);
 }
 
 function isSourceFile(filePath: string): boolean {

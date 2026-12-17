@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type {
   BailiffGateResult,
   BailiffVerdict,
@@ -58,28 +59,29 @@ function defaultParseVitestJson(jsonPath: string): TestSummary {
   };
 }
 
+function runVitestCommand(worktreePath: string, vitestArgs: readonly string[], timeoutMs: number) {
+  const targetVitest = join(worktreePath, 'node_modules', 'vitest', 'vitest.mjs');
+  const localVitest = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', 'vitest', 'vitest.mjs');
+  const vitestEntry = existsSync(targetVitest) ? targetVitest : localVitest;
+  return spawnSync(process.execPath, [vitestEntry, ...vitestArgs], {
+    cwd: worktreePath,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: timeoutMs
+  });
+}
+
 function defaultTestRunner(worktreePath: string, reproTestPath: string): {
   reproExitCode: number;
   reproOutput: string;
   suiteSummary: TestSummary;
 } {
-  const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const reproRes = spawnSync(cmd, ['vitest', 'run', '--allowOnly=false', reproTestPath], {
-    cwd: worktreePath,
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 60_000
-  });
+  const reproRes = runVitestCommand(worktreePath, ['run', '--allowOnly=false', reproTestPath], 60_000);
   const jsonOut = join(worktreePath, '.break-it-vitest-summary.json');
-  const suiteRes = spawnSync(
-    cmd,
-    ['vitest', 'run', '--allowOnly=false', '--reporter=json', `--outputFile=${jsonOut}`],
-    {
-      cwd: worktreePath,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 120_000
-    }
+  const suiteRes = runVitestCommand(
+    worktreePath,
+    ['run', '--allowOnly=false', '--reporter=json', `--outputFile=${jsonOut}`],
+    120_000
   );
   const suiteSummary = existsSync(jsonOut)
     ? defaultParseVitestJson(jsonOut)

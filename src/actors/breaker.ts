@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import type { AttackPack, ReproEvidence, SeverityLevel, SuspectTicket } from '../types.js';
@@ -102,7 +103,7 @@ function walkRepoSourceFiles(repoDir: string): string[] {
   };
 
   visit(srcRoot);
-  return files.sort();
+  return files.sort((a, b) => a.localeCompare(b));
 }
 
 function detectBenignSkip(sf: ts.SourceFile, node: ts.Node): string | undefined {
@@ -496,8 +497,10 @@ export function runVitestRepro(
 
   const startMs = Date.now();
   try {
-    const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const res = spawnSync(cmd, ['vitest', 'run', '--allowOnly=false', relTestFile], {
+    const targetVitest = join(repoDir, 'node_modules', 'vitest', 'vitest.mjs');
+    const localVitest = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', 'vitest', 'vitest.mjs');
+    const vitestEntry = existsSync(targetVitest) ? targetVitest : localVitest;
+    const res = spawnSync(process.execPath, [vitestEntry, 'run', '--allowOnly=false', relTestFile], {
       cwd: repoDir,
       encoding: 'utf8',
       windowsHide: true,

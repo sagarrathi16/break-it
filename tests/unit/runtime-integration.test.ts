@@ -2,10 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runTirionHeadless } from '../../src/runtime/tirion-runner.js';
+import { parseTirionResultJson, resolveTirionBinary, runTirionHeadless } from '../../src/runtime/tirion-runner.js';
 import { runBailiffVerification } from '../../src/actors/bailiff.js';
 import { HashChainedLedger } from '../../src/logging/ledger.js';
-import { SonarCloudClient } from '../../src/runtime/sonar-client.js';
+import { SonarCloudClient, loadSonarConfigFromEnv } from '../../src/runtime/sonar-client.js';
+import { buildDraftPrBody, verifyOperatorAuth } from '../../src/control/promote-gate.js';
+import { runVitestRepro } from '../../src/actors/breaker.js';
+import { createHash } from 'node:crypto';
 import {
   ensureIsolatedWorktree,
   getChangedFiles,
@@ -235,5 +238,137 @@ process.exit(0);
     });
     expect(failedGate.approved).toBe(false);
     expect(failedGate.failureReason).toContain('sonar_gate_failed');
+  });
+
+  it('parses Tirion 0.5.0.983 nested JSON schema, loads Sonar env, formats draft PR body, and runs Vitest repro', async () => {
+    const sampleStdout = JSON.stringify({
+      schema_version: 1,
+      session_id: 'sess_real_01',
+      outcome: { status: 'completed' },
+      final_text: 'OK',
+      usage: {
+        session: {
+          input_tokens: 10704,
+          output_tokens: 1,
+          estimated_usd_micros: 3213
+        }
+      }
+    });
+    const parsed = parseTirionResultJson(sampleStdout, 0, '', 1, 2000);
+    expect(parsed.outcome).toBe('completed');
+    expect(parsed.sessionId).toBe('sess_real_01');
+    expect(parsed.usage.totalTokens).toBe(10705);
+    expect(parsed.usage.costUsd).toBeCloseTo(0.003213, 6);
+    expect(resolveTirionBinary().length).toBeGreaterThan(0);
+
+    const prevOrg = process.env.SONAR_ORG;
+    const prevKey = process.env.SONAR_PROJECT_KEY;
+    delete process.env.SONAR_ORG;
+    expect(loadSonarConfigFromEnv()).toBeNull();
+    process.env.SONAR_ORG = 'test-org';
+    process.env.SONAR_PROJECT_KEY = 'test_proj';
+    expect(loadSonarConfigFromEnv()?.projectKey).toBe('test_proj');
+    if (prevOrg === undefined) delete process.env.SONAR_ORG; else process.env.SONAR_ORG = prevOrg;
+    if (prevKey === undefined) delete process.env.SONAR_PROJECT_KEY; else process.env.SONAR_PROJECT_KEY = prevKey;
+
+    const errClient = new SonarCloudClient(
+      { baseUrl: 'https://sonarcloud.io///', organization: 'o', projectKey: 'p' },
+      async () => ({ ok: false, status: 403, json: async () => ({}), text: async () => 'forbidden' })
+    );
+    await expect(errClient.fetchGateConditionsHash()).rejects.toThrow(/HTTP 403/);
+
+    const fallbackClient = new SonarCloudClient(
+      { baseUrl: 'https://sonarcloud.io', organization: 'o', projectKey: 'p' },
+      async (url) => {
+        if (url.includes('project_status')) {
+          return { ok: true, status: 200, json: async () => ({ projectStatus: { status: 'NONE', conditions: [] } }), text: async () => '' };
+        }
+        if (url.includes('get_by_project')) {
+          return { ok: true, status: 200, json: async () => ({ qualityGate: { name: 'Sonar way' } }), text: async () => '' };
+        }
+        if (url.includes('qualitygates/show')) {
+          return { ok: true, status: 200, json: async () => ({ conditions: [{ metric: 'new_coverage', op: 'LT', error: '80' }] }), text: async () => '' };
+        }
+        return { ok: true, status: 200, json: async () => ({ analyses: [] }), text: async () => '' };
+      }
+    );
+    const snapNone = await fallbackClient.fetchGateSnapshot('abcdef123456');
+    expect(snapNone.gateConditionsHash).toHaveLength(64);
+    expect(snapNone.gateConditionsHash).not.toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+
+    const token = 'valid-token-xyz';
+    const digest = createHash('sha256').update(token, 'utf8').digest('hex');
+    expect(verifyOperatorAuth({ operatorToken: token, expectedTokenSha256: digest, repoDir: '.' }, 'abc').ok).toBe(true);
+    expect(verifyOperatorAuth({ repoDir: '.' }, 'abc').ok).toBe(false);
+
+    const body = buildDraftPrBody({
+      job: {
+        jobId: 'j-pr',
+        runId: 'r1',
+        pack: 'silent-failure',
+        filePath: 'src/a.ts',
+        line: 3,
+        symbolName: 'load',
+        ruleId: 'AST_EMPTY_CATCH',
+        isPublicExport: true,
+        state: 'awaiting_human',
+        attempt: 1,
+        maxAttempts: 2,
+        branchName: 'break-it/j-pr',
+        baseSha: '1'.repeat(40),
+        headSha: '2'.repeat(40),
+        sessionId: 's1',
+        claimToken: null,
+        claimExpiresAt: null,
+        proofReceiptId: 'opr-1',
+        idempotencyKey: 'idem-1',
+        skipOrRejectReason: null,
+        reproEvidenceJson: null,
+        prUrl: null,
+        updatedAtUtc: new Date().toISOString()
+      },
+      repro: {
+        jobId: 'j-pr',
+        pack: 'silent-failure',
+        status: 'proven_bug',
+        reproTestPath: 'test/repro.test.ts',
+        reproCommand: 'vitest run test/repro.test.ts',
+        faultKind: 'ENOTDIR',
+        observedOutcome: 'returned []',
+        exitCode: 1,
+        durationMs: 25,
+        reason: 'silent'
+      },
+      idempotencyKey: 'idem-1',
+      sonarUrl: 'https://sonarcloud.io/dashboard?id=sagarrathi16_break-it',
+      lineCount: 12,
+      tailSha256: 'deadbeef',
+      contractChange: true
+    });
+    expect(body).toContain('CONTRACT CHANGE');
+    expect(body).toContain('tailSha256=deadbeef');
+
+    const tmpRepo = makeTempDir('break-it-repro-run-');
+    mkdirSync(join(tmpRepo, 'src'), { recursive: true });
+    writeFileSync(join(tmpRepo, 'src', 'bad.ts'), 'export function parseIt() { return JSON.parse("{bad"); }\n', 'utf8');
+    const reproRes = runVitestRepro(
+      tmpRepo,
+      {
+        jobId: 'j-live-repro',
+        runId: 'r1',
+        pack: 'bad-input',
+        filePath: 'src/bad.ts',
+        line: 1,
+        symbolName: 'parseIt',
+        ruleId: 'AST_UNGUARDED_JSON_PARSE',
+        severity: 'high',
+        isPublicExport: true,
+        snippet: 'JSON.parse("{bad")',
+        attackVector: 'bad JSON',
+        expectedContract: 'typed error'
+      },
+      10_000
+    );
+    expect(['proven_bug', 'already_safe', 'not_reproducible']).toContain(reproRes.status);
   });
 });

@@ -135,7 +135,9 @@ export function resolveTirionBinary(): string {
 export function killProcessTree(pid: number): void {
   if (!Number.isInteger(pid) || pid <= 0) return;
   if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+    const systemRoot = process.env.SystemRoot ?? 'C:\\Windows';
+    const taskkillExe = join(systemRoot, 'System32', 'taskkill.exe');
+    spawnSync(taskkillExe, ['/PID', String(pid), '/T', '/F'], {
       stdio: 'ignore',
       windowsHide: true
     });
@@ -174,7 +176,7 @@ export interface TirionRunnerOptions {
   useDirectTreeKill?: boolean;
 }
 
-function parseTirionResultJson(stdout: string, exitCode: number, stderr: string, attempts: number, durationMs: number): TirionRunResult {
+export function parseTirionResultJson(stdout: string, exitCode: number, stderr: string, attempts: number, durationMs: number): TirionRunResult {
   const trimmed = stdout.trim();
   const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().startsWith('{'));
   const jsonCandidate = lines[lines.length - 1] ?? trimmed;
@@ -388,8 +390,9 @@ export async function runTirionHeadless(options: TirionRunnerOptions): Promise<T
         });
 
         try {
+          const taskSummary = options.prompt.trim().slice(0, 240) || 'Break It headless Tirion fix';
           const started = await supervisor.start({
-            task: '',
+            task: taskSummary,
             stdin: '',
             profile,
             sandbox,
