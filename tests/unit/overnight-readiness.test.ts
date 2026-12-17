@@ -19,6 +19,7 @@ import { HashChainedLedger } from '../../src/logging/ledger.js';
 import { BreakItStore } from '../../src/state/store.js';
 import { runCrashSafeJobWorkflow } from '../../src/runtime/workflow.js';
 import { checkTestDelta } from '../../src/verifier/anti-cheat-guard.js';
+import { pickDiversePendingJobs, readVitestSummaryJson } from '../../src/cli/shift-helpers.js';
 import type { JobRecord, ReproEvidence, SuspectTicket } from '../../src/types.js';
 
 const tempDirs: string[] = [];
@@ -331,5 +332,72 @@ describe('Overnight Run A readiness upgrades', () => {
     } finally {
       store.close();
     }
+  });
+
+  it('picks diverse jobs across all 4 attack packs and parses Vitest baseline JSON', () => {
+    const mk = (id: string, pack: JobRecord['pack'], state: JobRecord['state'] = 'discovered'): JobRecord => ({
+      jobId: id,
+      runId: 'r',
+      pack,
+      filePath: 'src/a.ts',
+      line: 1,
+      symbolName: 'fn',
+      ruleId: 'R',
+      isPublicExport: false,
+      state,
+      attempt: 0,
+      maxAttempts: 2,
+      branchName: null,
+      baseSha: 'a'.repeat(40),
+      headSha: null,
+      sessionId: null,
+      claimToken: null,
+      claimExpiresAt: null,
+      proofReceiptId: null,
+      idempotencyKey: null,
+      skipOrRejectReason: null,
+      reproEvidenceJson: null,
+      prUrl: null,
+      updatedAtUtc: new Date().toISOString()
+    });
+    const picked = pickDiversePendingJobs(
+      [
+        mk('b1', 'bad-input'),
+        mk('b2', 'bad-input'),
+        mk('s1', 'silent-failure'),
+        mk('p1', 'partial-failure-boundary'),
+        mk('r1', 'double-call-race'),
+        mk('skip', 'silent-failure', 'benign_skip')
+      ],
+      4
+    );
+    expect(picked.map((j) => j.pack)).toEqual([
+      'silent-failure',
+      'partial-failure-boundary',
+      'double-call-race',
+      'bad-input'
+    ]);
+
+    const dir = makeTempDir('break-it-summary-');
+    expect(readVitestSummaryJson(join(dir, 'missing.json'))).toBeNull();
+    const summaryFile = join(dir, 'sum.json');
+    writeFileSync(
+      summaryFile,
+      JSON.stringify({
+        numPassedTests: 16,
+        numFailedTests: 1,
+        numPendingTests: 0,
+        numTodoTests: 0,
+        testResults: [{ assertionResults: [{ status: 'passed' }, { status: 'failed' }] }]
+      }),
+      'utf8'
+    );
+    expect(readVitestSummaryJson(summaryFile)).toEqual({
+      passed: 16,
+      failed: 1,
+      pending: 0,
+      todo: 0,
+      assertions: 2
+    });
   });
 });

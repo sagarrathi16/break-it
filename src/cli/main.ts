@@ -8,8 +8,9 @@ import { acquireLock, releaseLock } from '../state/locks.js';
 import { getHeadSha } from '../state/git-reconcile.js';
 import { HashChainedLedger, verifyLedgerChain } from '../logging/ledger.js';
 import { formatDualTimestamp } from '../logging/redactor.js';
-import type { JobRecord, TestSummary } from '../types.js';
+import type { TestSummary } from '../types.js';
 import { resolveVitestRunner } from '../state/git-reconcile.js';
+import { pickDiversePendingJobs, readVitestSummaryJson } from './shift-helpers.js';
 import { scanRepository, summarizeScanCounts } from '../actors/breaker.js';
 import { compileMorningReport, writeMorningReportFiles } from '../actors/clerk.js';
 import { promoteVerifiedJob } from '../control/promote-gate.js';
@@ -221,39 +222,6 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
     };
     const ticketById = new Map(tickets.map((t) => [t.jobId, t]));
 
-    const pickDiversePending = (limit: number): JobRecord[] => {
-      const eligible = store
-        .listJobs(runId)
-        .filter((j) =>
-          j.state === 'discovered' ||
-          j.state === 'proven_bug' ||
-          j.state === 'patching' ||
-          j.state === 'patched' ||
-          j.state === 'verifying' ||
-          j.state === 'rejected'
-        );
-      const packOrder = ['silent-failure', 'partial-failure-boundary', 'double-call-race', 'bad-input'] as const;
-      const buckets = new Map<string, JobRecord[]>(packOrder.map((p) => [p, []]));
-      for (const job of eligible) {
-        buckets.get(job.pack)?.push(job);
-      }
-      const selected: JobRecord[] = [];
-      let round = 0;
-      while (selected.length < limit && round < eligible.length) {
-        let added = false;
-        for (const pack of packOrder) {
-          const item = buckets.get(pack)?.[round];
-          if (item && selected.length < limit) {
-            selected.push(item);
-            added = true;
-          }
-        }
-        if (!added) break;
-        round += 1;
-      }
-      return selected;
-    };
-
     writeLog(`Starting Break It shift ${runId} (${epochs} epochs, interval=${epochIntervalMs}ms, maxTirionCalls=${maxShiftCalls}, targetedRepro=${useTargetedRepro}, autoDraftPrForSonar=${autoDraftPrForSonar})`);
 
     let baselineTestSummary: TestSummary | null = null;
@@ -265,25 +233,8 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
         [vitest.vitestEntry, ...vitest.argsPrefix, '--allowOnly=false', '--reporter=json', `--outputFile=${summaryPath}`],
         { cwd: vitest.cwd, encoding: 'utf8', windowsHide: true, timeout: 120_000 }
       );
-      if (existsSync(summaryPath)) {
-        const raw = JSON.parse(readFileSync(summaryPath, 'utf8')) as {
-          numPassedTests?: number;
-          numFailedTests?: number;
-          numPendingTests?: number;
-          numTodoTests?: number;
-          testResults?: Array<{ assertionResults?: Array<{ status?: string }> }>;
-        };
-        let assertions = 0;
-        for (const suite of raw.testResults ?? []) {
-          assertions += suite.assertionResults?.length ?? 0;
-        }
-        baselineTestSummary = {
-          passed: raw.numPassedTests ?? 0,
-          failed: raw.numFailedTests ?? 0,
-          pending: raw.numPendingTests ?? 0,
-          todo: raw.numTodoTests ?? 0,
-          assertions
-        };
+      baselineTestSummary = readVitestSummaryJson(summaryPath);
+      if (baselineTestSummary) {
         writeLog(`Baseline suite snapshot: passed=${baselineTestSummary.passed} failed=${baselineTestSummary.failed} pending=${baselineTestSummary.pending} assertions=${baselineTestSummary.assertions}`);
       } else {
         writeLog(`Baseline suite JSON unavailable (exit=${baseRes.status ?? 'null'}); falling back to strict zero-failure check.`);
@@ -303,7 +254,7 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
           writeLog(`Epoch ${epochIndex}: idle_patrol (shift Tirion call cap reached)`);
           return { tirionCalls: 0, outcome: 'idle_patrol', summary: 'Shift Tirion call cap reached.' };
         }
-        const pending = pickDiversePending(maxForEpoch);
+        const pending = pickDiversePendingJobs(store.listJobs(runId), maxForEpoch);
 
         if (pending.length === 0) {
           writeLog(`Epoch ${epochIndex}: idle_patrol (no pending actionable jobs)`);

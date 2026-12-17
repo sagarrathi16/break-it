@@ -509,13 +509,20 @@ export function extractTargetCodeSlice(repoDir: string, filePath: string, line: 
 }
 
 function extractTsCodeBlock(text: string): string | null {
-  const match = text.match(/```(?:ts|typescript|mts|js)?\s*\r?\n([\s\S]*?)```/i);
-  if (match?.[1] && match[1].includes('vitest') && match[1].includes('expect(')) {
-    return match[1].trim() + '\n';
+  const fenceStart = text.indexOf('```');
+  if (fenceStart >= 0) {
+    const lineEnd = text.indexOf('\n', fenceStart);
+    const fenceEnd = lineEnd >= 0 ? text.indexOf('```', lineEnd + 1) : -1;
+    if (lineEnd >= 0 && fenceEnd > lineEnd) {
+      const candidate = text.slice(lineEnd + 1, fenceEnd).trim();
+      if (candidate.includes('vitest') && candidate.includes('expect(')) {
+        return `${candidate}\n`;
+      }
+    }
   }
   const trimmed = text.trim();
   if (trimmed.includes("from 'vitest'") || trimmed.includes('from "vitest"')) {
-    return trimmed + '\n';
+    return `${trimmed}\n`;
   }
   return null;
 }
