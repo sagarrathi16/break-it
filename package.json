@@ -1,0 +1,39 @@
+{
+  "name": "break-it",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Overnight adversarial breaker and verified patch crew built on Tirion, SonarQube Cloud, and Future AGI Omega.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "break-it": "./dist/cli/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --allowOnly=false",
+    "test:coverage": "vitest run --allowOnly=false --coverage",
+    "test:self-check": "node dist/cli/main.js self-check",
+    "doctor": "node dist/cli/main.js doctor",
+    "shift": "node dist/cli/main.js shift",
+    "resume": "node dist/cli/main.js resume",
+    "report": "node dist/cli/main.js report",
+    "promote": "node dist/cli/main.js promote",
+    "check:security": "node scripts/security-check.mjs"
+  },
+  "dependencies": {
+    "@future-agi/omega-code-worker-adapter": "1.4.2",
+    "@future-agi/omega-core": "1.4.2",
+    "@future-agi/omega-memory": "1.4.2",
+    "@future-agi/omega-sdk": "1.4.2",
+    "typescript": "^5.9.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "vitest": "^3.2.4"
+  }
+}

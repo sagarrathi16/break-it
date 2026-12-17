@@ -1,0 +1,30 @@
+# Secrets & local configs (Rule 04 — never commit!)
+.env
+.env.*
+!.env.example
+provider-credentials.json
+*.pem
+*.key
+
+# Omega / Tirion local state (stores unredacted stdout/stderr!)
+.omega/
+.omega/subagent-sessions.json
+.tirion/
+
+# Local SQLite databases & temp worktrees
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.nightshift-tmp/
+.nightshift-worktrees/
+
+# Dependencies, build & coverage
+node_modules/
+dist/
+coverage/
+*.log
+!runs/night-shift.log
+
+# OS noise
+Thumbs.db
+.DS_Store

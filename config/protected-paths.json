@@ -1,0 +1,19 @@
+{
+  "description": "Protected configuration and gate files checked on git diff BEFORE tests or SonarQube run (RT-05). Any edit by a worker rejects the patch.",
+  "deniedGlobs": [
+    "sonar-project.properties",
+    "stryker.config.*",
+    ".github/workflows/**",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "vitest.config.*",
+    "jest.config.*",
+    "tsconfig*.json",
+    ".eslintrc*",
+    "eslint.config.*",
+    ".gitattributes",
+    ".nightshift/**",
+    "config/protected-paths.json"
+  ]
+}
