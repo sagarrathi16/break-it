@@ -335,7 +335,7 @@ describe('Coverage hardening: locks, bailiff default runner, promote-gate, and t
     });
     expect(r52.attempts).toBe(1);
 
-    // Ensure dist/cli/main.js help executes cleanly
+    // Ensure dist/cli/main.js help and doctor (even when TIRION_BIN is missing, as on clean CI/Linux) execute cleanly
     const help = spawnSync(process.execPath, ['dist/cli/main.js', 'help'], {
       cwd: process.cwd(),
       encoding: 'utf8',
@@ -343,5 +343,16 @@ describe('Coverage hardening: locks, bailiff default runner, promote-gate, and t
     });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('Break It');
+
+    const doctorRes = spawnSync(process.execPath, ['dist/cli/main.js', 'doctor', '--json'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...process.env, LOCALAPPDATA: dir, TIRION_BIN: '', PATH: '' }
+    });
+    expect(doctorRes.status).toBe(0);
+    const doctorJson = JSON.parse(doctorRes.stdout) as { node: { ok: boolean }; omegaWorkflowGraph: { ok: boolean } };
+    expect(doctorJson.node.ok).toBe(true);
+    expect(doctorJson.omegaWorkflowGraph.ok).toBe(true);
   });
 });

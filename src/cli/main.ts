@@ -67,11 +67,14 @@ function runDoctor(flags: Record<string, string | boolean>): number {
     tirion: {
       binary: tirionBin,
       installed: tirionVer.status === 0,
-      version: (tirionVer.stdout || tirionVer.stderr).trim()
+      version: ((tirionVer.stdout ?? '') || (tirionVer.stderr ?? '') || (tirionVer.error?.message ?? '')).trim()
     },
     sandbox: {
       ok: sandboxCheck.status === 0,
-      detail: sandboxCheck.status === 0 ? 'ok' : (sandboxCheck.stderr || sandboxCheck.stdout).trim().slice(0, 200)
+      detail:
+        sandboxCheck.status === 0
+          ? 'ok'
+          : ((sandboxCheck.stderr ?? '') || (sandboxCheck.stdout ?? '') || (sandboxCheck.error?.message ?? '')).trim().slice(0, 200)
     },
     vortex: { exitCode: vortexExit, status: vortexStatus },
     sonarQubeConfigured: sonarCfg !== null,
