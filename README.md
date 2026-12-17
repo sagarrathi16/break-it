@@ -14,7 +14,7 @@ flowchart LR
 
 Built for **WeMakeDevs Night Shift** (`Dec 17–23, 2026`) using **Tirion + SonarQube Cloud** (Sonar) and **Omega** (`@future-agi/*`, Future AGI).
 
-- **Target Testbed Candidate (Separate Public MIT Repo):** Scanned read-only against `bilalimamoglu/sift` (`59` suspects across **all 4 attack packs**: `bad-input=35`, `silent-failure=13`, `double-call-race=3`, `partial-failure-boundary=8`, `4` benign skips) and `productdevbook/misina` (`67` suspects). Fork the chosen repo separately and pin its `baseSha` in `.env` before launching Run A.
+- **Target Testbed Fork (Separate Public MIT Repo):** Forked at [`sagarrathi16/sift`](https://github.com/sagarrathi16/sift) (from `bilalimamoglu/sift`), pinned at `baseSha: 1f3303fded48041f600f6f0b4b7a722c7b7b0d3b` (`59` suspects across **all 4 attack packs**: `bad-input=35`, `silent-failure=13`, `double-call-race=3`, `partial-failure-boundary=8`, `4` benign skips). Live vertical slice verified on `src/core/history.ts:366` (`readHistoryEvents`: `ENOTDIR` silently returned `[]` before Tirion patch → throws loudly after Tirion patch `sess_e65d83bc7dfde18c`, `7/7` tests green).
 - **Sonar Vortex Status:** Checked live via `tirion vortex status` — **`Vortex is not enabled for organization 'sagarrathi16'`** (`exit 1`). `Break It` integrates [SonarQube Cloud](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it)'s REST API directly with zero faked Vortex claims.
 - **AI Tools Disclosure (Rule 03):** **Antigravity (Gemini)** was used for planning, architecture docs, initial TypeScript scaffolding, and test verification alongside **Tirion (`0.5.0.983`)** (installed with verified Windows MXC process-container sandbox). Run A live fixes execute strictly through headless `tirion --prompt`.
 
