@@ -1,0 +1,66 @@
+import { join } from 'node:path';
+import type { JobRecord, ReproEvidence, SuspectTicket, TirionRunResult } from '../types.js';
+import { ensureIsolatedWorktree, getHeadSha, type ExecRunner } from '../state/git-reconcile.js';
+import { buildFixerPrompt, runTirionHeadless, type TirionRunnerOptions } from '../runtime/tirion-runner.js';
+
+export interface FixerRunInput {
+  repoDir: string;
+  stateDir: string;
+  job: JobRecord;
+  ticket: SuspectTicket;
+  repro: ReproEvidence;
+  vortexActive: boolean;
+  priorFailureReason?: string | null;
+  timeoutSec?: number;
+  execRunner?: ExecRunner;
+  tirionRunner?: (options: TirionRunnerOptions) => Promise<TirionRunResult>;
+  onPid?: (pid: number) => void;
+}
+
+export interface PatchAttemptResult {
+  worktreePath: string;
+  branchName: string;
+  headSha: string;
+  tirion: TirionRunResult;
+}
+
+export async function runFixerAttempt(input: FixerRunInput): Promise<PatchAttemptResult> {
+  const { worktreePath, branchName } = ensureIsolatedWorktree(
+    input.repoDir,
+    input.job.jobId,
+    input.job.baseSha,
+    input.execRunner
+  );
+
+  const prompt = buildFixerPrompt({
+    jobId: input.job.jobId,
+    pack: input.ticket.pack,
+    filePath: input.ticket.filePath,
+    line: input.ticket.line,
+    symbolName: input.ticket.symbolName,
+    attackVector: input.ticket.attackVector,
+    expectedContract: input.ticket.expectedContract,
+    snippet: input.ticket.snippet,
+    reproSummary: input.repro.observedOutcome,
+    priorFailureReason: input.priorFailureReason
+  });
+
+  const runner = input.tirionRunner ?? runTirionHeadless;
+  const tirion = await runner({
+    worktreePath,
+    prompt,
+    sessionStorePath: join(input.stateDir, '.omega', 'subagent-sessions.json'),
+    resumeSessionId: input.job.sessionId,
+    vortexActive: input.vortexActive,
+    timeoutSec: input.timeoutSec ?? 300,
+    onPid: input.onPid
+  });
+
+  const headSha = getHeadSha(worktreePath, input.execRunner);
+  return {
+    worktreePath,
+    branchName,
+    headSha,
+    tirion
+  };
+}
