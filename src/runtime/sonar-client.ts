@@ -77,18 +77,17 @@ export class SonarCloudClient {
   }
 
   async fetchGateConditionsHash(): Promise<string> {
+    const orgParam = encodeURIComponent(this.config.organization);
     const data = await this.getJson<{
       qualityGate?: {
+        name?: string;
         conditions?: Array<{ metric?: string; op?: string; error?: string }>;
       };
-    }>(`/api/qualitygates/get_by_project?project=${encodeURIComponent(this.config.projectKey)}`);
-    const rawGate = await this.getJson<{ name?: string }>(
-      `/api/qualitygates/get_by_project?project=${encodeURIComponent(this.config.projectKey)}`
-    );
-    const gateName = rawGate.name ?? data.qualityGate?.conditions?.[0]?.metric ?? 'Sonar way';
+    }>(`/api/qualitygates/get_by_project?project=${encodeURIComponent(this.config.projectKey)}&organization=${orgParam}`);
+    const gateName = data.qualityGate?.name ?? 'Sonar way';
     const details = await this.getJson<{
       conditions?: Array<{ metric?: string; op?: string; error?: string }>;
-    }>(`/api/qualitygates/show?name=${encodeURIComponent(gateName)}`);
+    }>(`/api/qualitygates/show?name=${encodeURIComponent(gateName)}&organization=${orgParam}`);
     const conditions: SonarGateCondition[] = (details.conditions ?? []).map((c) => ({
       metricKey: c.metric ?? '',
       comparator: c.op ?? '',
@@ -115,13 +114,16 @@ export class SonarCloudClient {
     );
 
     const conditions = statusData.projectStatus?.conditions ?? [];
-    const gateConditionsHash = computeGateConditionsHash(
-      conditions.map((c) => ({
-        metricKey: c.metricKey ?? '',
-        comparator: c.comparator ?? '',
-        errorThreshold: c.errorThreshold ?? ''
-      }))
-    );
+    const gateConditionsHash =
+      conditions.length > 0
+        ? computeGateConditionsHash(
+            conditions.map((c) => ({
+              metricKey: c.metricKey ?? '',
+              comparator: c.comparator ?? '',
+              errorThreshold: c.errorThreshold ?? ''
+            }))
+          )
+        : await this.fetchGateConditionsHash();
 
     const coverageCond = conditions.find((c) => c.metricKey === 'new_coverage' || c.metricKey === 'coverage');
     const newIssuesCond = conditions.find((c) => c.metricKey === 'new_violations');

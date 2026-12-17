@@ -2,7 +2,7 @@
 
 > *"Your CI tests are green, yet real users and weird edge cases still break your app — **Break It** attacks your repo overnight like a picky judge, proves every real bug with a short failing test first, makes Tirion fix the real code, blocks cheating shortcuts, and hands you verified draft PRs plus a brutal morning roast."*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE) [![Node >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933.svg)](./package.json) [![Omega](https://img.shields.io/badge/Omega-%40future--agi%2Fomega--core%201.4.2-2563eb.svg)](https://github.com/future-agi/omega) [![Tirion](https://img.shields.io/badge/Tirion-0.5.0.983-0f766e.svg)](https://tirioncode.com)
+[![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sagarrathi16_break-it&metric=alert_status)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sagarrathi16_break-it&metric=coverage)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE) [![Node >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933.svg)](./package.json) [![Omega](https://img.shields.io/badge/Omega-%40future--agi%2Fomega--core%201.4.2-2563eb.svg)](https://github.com/future-agi/omega) [![Tirion](https://img.shields.io/badge/Tirion-0.5.0.983-0f766e.svg)](https://tirioncode.com)
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,7 @@ flowchart LR
 Built for **WeMakeDevs Night Shift** (`Dec 17–23, 2026`) using **Tirion + SonarQube Cloud** (Sonar) and **Omega** (`@future-agi/*`, Future AGI).
 
 - **Target Testbed Candidate (Separate Public MIT Repo):** Scanned read-only against `bilalimamoglu/sift` (`59` suspects across **all 4 attack packs**: `bad-input=35`, `silent-failure=13`, `double-call-race=3`, `partial-failure-boundary=8`, `4` benign skips) and `productdevbook/misina` (`67` suspects). Fork the chosen repo separately and pin its `baseSha` in `.env` before launching Run A.
-- **Sonar Vortex Status:** `tirion vortex status` reported `disabled` (exit `1`) before SonarQube Cloud org setup — `Break It` integrates SonarQube Cloud's REST API directly with zero faked Vortex claims.
+- **Sonar Vortex Status:** Checked live via `tirion vortex status` — **`Vortex is not enabled for organization 'sagarrathi16'`** (`exit 1`). `Break It` integrates [SonarQube Cloud](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it)'s REST API directly with zero faked Vortex claims.
 - **AI Tools Disclosure (Rule 03):** **Antigravity (Gemini)** was used for planning, architecture docs, initial TypeScript scaffolding, and test verification alongside **Tirion (`0.5.0.983`)** (installed with verified Windows MXC process-container sandbox). Run A live fixes execute strictly through headless `tirion --prompt`.
 
 ---

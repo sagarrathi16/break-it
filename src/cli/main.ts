@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseCliArgs, getIntFlag, getStringFlag } from './args.js';
@@ -356,7 +356,24 @@ async function runPromote(flags: Record<string, string | boolean>): Promise<numb
   }
 }
 
+function loadDotEnvIfPresent(): void {
+  const envPath = join(process.cwd(), '.env');
+  if (!existsSync(envPath)) return;
+  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed.slice(eq + 1).trim();
+    if (key.length > 0 && val.length > 0 && process.env[key] === undefined) {
+      process.env[key] = val;
+    }
+  }
+}
+
 async function main(): Promise<void> {
+  loadDotEnvIfPresent();
   const { command, flags } = parseCliArgs(process.argv.slice(2));
   if (command === 'help' || flags.help) {
     printHelp();

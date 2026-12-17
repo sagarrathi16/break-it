@@ -164,6 +164,9 @@ export interface TirionRunnerOptions {
   timeoutSec?: number;
   resumeSessionId?: string | null;
   vortexActive?: boolean;
+  providerProfile?: string;
+  baseModel?: string;
+  maxModelRequests?: number;
   maxRetries?: number;
   retryBackoffMs?: readonly number[];
   tirionBin?: string;
@@ -178,20 +181,44 @@ function parseTirionResultJson(stdout: string, exitCode: number, stderr: string,
   try {
     const parsed = JSON.parse(jsonCandidate) as {
       final_text?: string;
-      outcome?: string;
+      outcome?: string | { status?: string };
       session_id?: string;
-      usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number; cost_usd?: number };
+      usage?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        total_tokens?: number;
+        cost_usd?: number;
+        session?: {
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          estimated_usd_micros?: number | null;
+        };
+      };
     };
+    const outcomeText =
+      typeof parsed.outcome === 'string'
+        ? parsed.outcome
+        : parsed.outcome?.status ?? (exitCode === 0 ? 'completed' : 'failed');
+    const inputTokens = parsed.usage?.session?.input_tokens ?? parsed.usage?.input_tokens ?? undefined;
+    const outputTokens = parsed.usage?.session?.output_tokens ?? parsed.usage?.output_tokens ?? undefined;
+    const totalTokens =
+      parsed.usage?.total_tokens ??
+      (inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined);
+    const costUsd =
+      parsed.usage?.cost_usd ??
+      (typeof parsed.usage?.session?.estimated_usd_micros === 'number'
+        ? parsed.usage.session.estimated_usd_micros / 1_000_000
+        : undefined);
     return {
       exitCode,
-      outcome: parsed.outcome ?? (exitCode === 0 ? 'completed' : 'failed'),
+      outcome: outcomeText,
       finalText: parsed.final_text ?? '',
       sessionId: typeof parsed.session_id === 'string' ? parsed.session_id : null,
       usage: {
-        inputTokens: parsed.usage?.input_tokens,
-        outputTokens: parsed.usage?.output_tokens,
-        totalTokens: parsed.usage?.total_tokens,
-        costUsd: parsed.usage?.cost_usd
+        inputTokens,
+        outputTokens,
+        totalTokens,
+        costUsd
       },
       attempts,
       durationMs,
@@ -272,6 +299,12 @@ export async function runTirionHeadless(options: TirionRunnerOptions): Promise<T
   const promptFile = join(promptDir, 'task.md');
   writeFileSync(promptFile, options.prompt, 'utf8');
 
+  const providerProfile = options.providerProfile ?? process.env.TIRION_BUILD_PROVIDER_PROFILE ?? 'google';
+  const baseModel = options.baseModel ?? process.env.TIRION_BUILD_BASE_MODEL ?? 'gemini-3.5-flash-lite';
+  const maxModelRequests =
+    options.maxModelRequests ??
+    (process.env.TIRION_MAX_MODEL_REQUESTS ? Number.parseInt(process.env.TIRION_MAX_MODEL_REQUESTS, 10) : 12);
+
   const args: string[] = [
     '--prompt',
     `@${promptFile}`,
@@ -279,6 +312,12 @@ export async function runTirionHeadless(options: TirionRunnerOptions): Promise<T
     options.worktreePath,
     '--access',
     'workspace',
+    '--build-provider-profile',
+    providerProfile,
+    '--build-base-model',
+    baseModel,
+    '--max-model-requests',
+    String(Number.isFinite(maxModelRequests) && maxModelRequests > 0 ? maxModelRequests : 12),
     '--prompt-permission-mode',
     'fail-on-ask',
     '--format',
