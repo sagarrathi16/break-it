@@ -1,6 +1,11 @@
 import { join } from 'node:path';
 import type { JobRecord, ReproEvidence, SuspectTicket, TirionRunResult } from '../types.js';
-import { ensureIsolatedWorktree, getHeadSha, type ExecRunner } from '../state/git-reconcile.js';
+import {
+  commitWorktreeChangesIfDirty,
+  ensureIsolatedWorktree,
+  getHeadSha,
+  type ExecRunner
+} from '../state/git-reconcile.js';
 import { buildFixerPrompt, runTirionHeadless, type TirionRunnerOptions } from '../runtime/tirion-runner.js';
 
 export interface FixerRunInput {
@@ -55,6 +60,13 @@ export async function runFixerAttempt(input: FixerRunInput): Promise<PatchAttemp
     timeoutSec: input.timeoutSec ?? 300,
     onPid: input.onPid
   });
+
+  // Persist Tirion's edits on the isolated branch if Tirion left the working tree dirty without committing.
+  commitWorktreeChangesIfDirty(
+    worktreePath,
+    `fix(${input.ticket.pack}): candidate patch for ${input.job.jobId} (attempt ${input.job.attempt})`,
+    input.execRunner
+  );
 
   const headSha = getHeadSha(worktreePath, input.execRunner);
   return {

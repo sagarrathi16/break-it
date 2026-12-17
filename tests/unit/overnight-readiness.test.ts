@@ -9,7 +9,9 @@ import {
 } from '../../src/actors/breaker.js';
 import { runBailiffVerification } from '../../src/actors/bailiff.js';
 import {
+  commitWorktreeChangesIfDirty,
   ensureSharedNodeModules,
+  ensureWorktreeGitExcludes,
   pushBranch,
   resolveVitestRunner,
   type ExecRunner
@@ -107,17 +109,29 @@ describe('Overnight Run A readiness upgrades', () => {
     expect(() => pushBranch(dir, 'main')).toThrow(/Refusing to push/);
     expect(() => pushBranch(dir, 'master')).toThrow(/Refusing to push/);
     expect(() => pushBranch(dir, 'random-branch')).toThrow(/Refusing to push/);
+    expect(() => commitWorktreeChangesIfDirty('/tmp/outside-main', 'nope')).toThrow(/Refusing auto-commit/);
 
-    // Share node_modules junction + resolve vitest runner with --root
+    // Share node_modules junction + resolve vitest runner with --root + git info/exclude
     const repo = makeTempDir('break-it-nm-repo-');
-    const wt = makeTempDir('break-it-nm-wt-');
+    const wtRoot = join(repo, '..', '.break-it-worktrees', 'wt-test');
+    mkdirSync(join(repo, '.git'), { recursive: true });
     mkdirSync(join(repo, 'node_modules', 'vitest'), { recursive: true });
+    mkdirSync(wtRoot, { recursive: true });
     writeFileSync(join(repo, 'node_modules', 'vitest', 'vitest.mjs'), '', 'utf8');
-    ensureSharedNodeModules(repo, wt);
-    const resolved = resolveVitestRunner(repo, wt);
-    expect(resolved.argsPrefix).toEqual(['run', '--root', wt]);
+    ensureWorktreeGitExcludes(repo, (_c, _a) => ({ status: 0, stdout: join(repo, '.git'), stderr: '' }));
+    ensureSharedNodeModules(repo, wtRoot);
+    const resolved = resolveVitestRunner(repo, wtRoot);
+    expect(resolved.argsPrefix).toEqual(['run', '--root', wtRoot]);
+    expect(
+      commitWorktreeChangesIfDirty(wtRoot, 'fix: test', (_c, args) =>
+        args[0] === 'status'
+          ? { status: 0, stdout: ' M src/a.ts\n', stderr: '' }
+          : { status: 0, stdout: '', stderr: '' }
+      )
+    ).toBe(true);
     // Clean junction safely via rmdir/rm without recursing target
-    rmSync(join(wt, 'node_modules'), { recursive: true, force: false });
+    rmSync(join(wtRoot, 'node_modules'), { recursive: true, force: false });
+    rmSync(join(repo, '..', '.break-it-worktrees'), { recursive: true, force: true });
   });
 
   it('polls SonarCloud PR quality gate snapshot until headSha matches and preserves baseline failure count', async () => {

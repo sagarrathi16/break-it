@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reclaimStaleGitIndexLock } from './locks.js';
@@ -106,7 +106,26 @@ export function ensureIsolatedWorktree(
   return { worktreePath, branchName };
 }
 
+export function ensureWorktreeGitExcludes(repoDir: string, exec: ExecRunner = defaultExecRunner): void {
+  const res = exec('git', ['rev-parse', '--git-common-dir'], repoDir);
+  if (res.status !== 0) return;
+  const rawCommon = res.stdout.trim();
+  const commonDir = rawCommon.startsWith('/') || /^[A-Za-z]:/.test(rawCommon) ? rawCommon : resolve(repoDir, rawCommon);
+  const infoDir = join(commonDir, 'info');
+  const excludeFile = join(infoDir, 'exclude');
+  mkdirSync(infoDir, { recursive: true });
+  const existing = existsSync(excludeFile) ? readFileSync(excludeFile, 'utf8') : '';
+  const additions = ['node_modules', '.break-it-vitest-summary.json', '.break-it-repro/'].filter(
+    (entry) => !existing.split(/\r?\n/).includes(entry)
+  );
+  if (additions.length > 0) {
+    const prefix = existing.length > 0 && !existing.endsWith('\n') ? `${existing}\n` : existing;
+    writeFileSync(excludeFile, `${prefix}${additions.join('\n')}\n`, 'utf8');
+  }
+}
+
 export function ensureSharedNodeModules(repoDir: string, worktreePath: string): void {
+  ensureWorktreeGitExcludes(repoDir);
   const sourceModules = join(repoDir, 'node_modules');
   const destModules = join(worktreePath, 'node_modules');
   if (!existsSync(sourceModules) || existsSync(destModules)) {
@@ -114,6 +133,30 @@ export function ensureSharedNodeModules(repoDir: string, worktreePath: string): 
   }
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   symlinkSync(sourceModules, destModules, linkType);
+}
+
+export function commitWorktreeChangesIfDirty(
+  worktreePath: string,
+  message: string,
+  exec: ExecRunner = defaultExecRunner
+): boolean {
+  if (!worktreePath.replaceAll('\\', '/').includes('.break-it-worktrees/')) {
+    throw new Error(`Refusing auto-commit outside isolated worktree: ${worktreePath}`);
+  }
+  const status = exec('git', ['status', '--porcelain'], worktreePath);
+  if (status.status !== 0 || status.stdout.trim().length === 0) {
+    return false;
+  }
+  const add = exec('git', ['add', '-A'], worktreePath);
+  if (add.status !== 0) {
+    throw new Error(`git add failed in worktree: ${add.stderr.trim()}`);
+  }
+  // Always run with git commit hooks enabled (`RT-04`).
+  const commit = exec('git', ['commit', '-m', message], worktreePath);
+  if (commit.status !== 0) {
+    throw new Error(`git commit failed in worktree: ${commit.stderr.trim()}`);
+  }
+  return true;
 }
 
 export function resolveVitestRunner(repoDir: string, targetRoot: string): {

@@ -262,7 +262,8 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
         branchName.startsWith('break-it/')
       ) {
         try {
-          if (!checkRemoteBranchExists(options.repoDir, branchName, options.execRunner)) {
+          const remoteSha = checkRemoteBranchExists(options.repoDir, branchName, options.execRunner);
+          if (remoteSha !== headSha) {
             pushBranch(worktreePath, branchName, options.execRunner);
           }
           const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner);
