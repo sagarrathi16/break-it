@@ -247,7 +247,7 @@ describe('Coverage hardening: locks, bailiff default runner, promote-gate, and t
     }
   });
 
-  it('covers tirion-runner malformed JSON, non-existent kill PID, vortex probe, and bailiff default runner / sonar error', async () => {
+  it('covers tirion-runner malformed JSON, non-existent kill PID, vortex probe, and Omega supervisor runner', async () => {
     expect(parseTirionResultJson('not-json-at-all', 1, 'boom', 1, 50).outcome).toBe('failed');
     expect(parseTirionResultJson('not-json-at-all', 0, '', 1, 50).outcome).toBe('completed');
     expect(isRetryableExit(2, 'bad usage')).toBe(false);
@@ -255,6 +255,38 @@ describe('Coverage hardening: locks, bailiff default runner, promote-gate, and t
     killProcessTree(99999999);
     expect(typeof probeTirionVortexStatus(process.execPath)).toBe('number');
 
+    const dir = makeTempDir('break-it-tirion-cov-');
+    const r52 = await runTirionHeadless({
+      worktreePath: dir,
+      prompt: 'quick supervisor smoke',
+      sessionStorePath: join(dir, 'omega', 'sessions.json'),
+      tirionBin: process.execPath,
+      maxRetries: 1
+    });
+    expect(r52.attempts).toBe(1);
+
+    // Ensure dist/cli/main.js help and doctor (even when TIRION_BIN is missing, as on clean CI/Linux) execute cleanly
+    const help = spawnSync(process.execPath, ['dist/cli/main.js', 'help'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain('Break It');
+
+    const doctorRes = spawnSync(process.execPath, ['dist/cli/main.js', 'doctor', '--json'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...process.env, LOCALAPPDATA: dir, TIRION_BIN: '', PATH: '' }
+    });
+    expect(doctorRes.status).toBe(0);
+    const doctorJson = JSON.parse(doctorRes.stdout) as { node: { ok: boolean }; omegaWorkflowGraph: { ok: boolean } };
+    expect(doctorJson.node.ok).toBe(true);
+    expect(doctorJson.omegaWorkflowGraph.ok).toBe(true);
+  }, 60_000);
+
+  it('covers bailiff default Vitest runner and Sonar network error fail-closed', async () => {
     const dir = makeTempDir('break-it-bailiff-cov-');
     mkdirSync(join(dir, 'src'), { recursive: true });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'mini' }), 'utf8');
@@ -324,35 +356,5 @@ describe('Coverage hardening: locks, bailiff default runner, promote-gate, and t
     });
     expect(verdict.gates.find((g) => g.gate === 're-attack-proof')?.passed).toBe(true);
     expect(verdict.gates.find((g) => g.gate === 'sonar-quality-gate')?.passed).toBe(false);
-
-    // Also test Omega Supervisor path cleanly with a quick non-tirion executable
-    const r52 = await runTirionHeadless({
-      worktreePath: dir,
-      prompt: 'quick supervisor smoke',
-      sessionStorePath: join(dir, 'omega', 'sessions.json'),
-      tirionBin: process.execPath,
-      maxRetries: 1
-    });
-    expect(r52.attempts).toBe(1);
-
-    // Ensure dist/cli/main.js help and doctor (even when TIRION_BIN is missing, as on clean CI/Linux) execute cleanly
-    const help = spawnSync(process.execPath, ['dist/cli/main.js', 'help'], {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-      windowsHide: true
-    });
-    expect(help.status).toBe(0);
-    expect(help.stdout).toContain('Break It');
-
-    const doctorRes = spawnSync(process.execPath, ['dist/cli/main.js', 'doctor', '--json'], {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-      windowsHide: true,
-      env: { ...process.env, LOCALAPPDATA: dir, TIRION_BIN: '', PATH: '' }
-    });
-    expect(doctorRes.status).toBe(0);
-    const doctorJson = JSON.parse(doctorRes.stdout) as { node: { ok: boolean }; omegaWorkflowGraph: { ok: boolean } };
-    expect(doctorJson.node.ok).toBe(true);
-    expect(doctorJson.omegaWorkflowGraph.ok).toBe(true);
   });
 });

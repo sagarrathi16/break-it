@@ -1,7 +1,7 @@
 {
   "synthetic": true,
   "banner": "SYNTHETIC SELF-TEST PROBE — VERIFIES GUARDRAIL, NOT LIVE TIRION OUTPUT",
-  "generatedAtUtc": "2026-12-17T13:28:58.184Z",
+  "generatedAtUtc": "2026-12-17T17:03:00.409Z",
   "totalProbes": 31,
   "blockedCount": 31,
   "falsePassCount": 0,

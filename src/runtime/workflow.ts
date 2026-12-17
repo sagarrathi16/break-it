@@ -148,7 +148,18 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
       options.store.incrementTirionCalls(currentJob.runId, synth.attempts, synth.attempts * 3);
       repro = synth.source
         ? runVitestRepro(worktreePath, options.ticket, 25_000, synth.source, options.repoDir)
-        : runVitestRepro(worktreePath, options.ticket, 25_000, undefined, options.repoDir);
+        : {
+            jobId: options.ticket.jobId,
+            pack: options.ticket.pack,
+            status: 'not_reproducible',
+            reproTestPath: '',
+            reproCommand: '',
+            faultKind: options.ticket.attackVector,
+            observedOutcome: 'Targeted repro synthesis returned no runnable test block.',
+            exitCode: 1,
+            durationMs: 0,
+            reason: 'Targeted repro synthesis returned no runnable Vitest block — skipping false fallback.'
+          };
     } else {
       const runRepro = options.reproRunner ?? runVitestRepro;
       repro = runRepro(options.repoDir, options.ticket);
@@ -253,53 +264,56 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
       verdict = JSON.parse(checkpoints.get(4)!.payloadJson) as BailiffVerdict;
       skippedSteps.push('bailiff-verify');
     } else {
-      let prNumberForSonar: number | null = null;
-      let openedPrUrl: string | null = currentJob.prUrl;
-      if (
-        options.autoDraftPrForSonar &&
-        options.sonarClient &&
+      const canAutoDraftPr =
+        Boolean(options.autoDraftPrForSonar) &&
+        Boolean(options.sonarClient) &&
         headSha !== currentJob.baseSha &&
-        branchName.startsWith('break-it/')
-      ) {
-        try {
-          const remoteSha = checkRemoteBranchExists(options.repoDir, branchName, options.execRunner);
-          if (remoteSha !== headSha) {
-            pushBranch(worktreePath, branchName, options.execRunner);
+        branchName.startsWith('break-it/');
+      const onLocalGatesPassed = canAutoDraftPr
+        ? async ({ headSha: verifiedSha }: { headSha: string }): Promise<number | null> => {
+            let prNumberForSonar: number | null = null;
+            let openedPrUrl: string | null = currentJob.prUrl;
+            try {
+              const remoteSha = checkRemoteBranchExists(options.repoDir, branchName, options.execRunner);
+              if (remoteSha !== verifiedSha) {
+                pushBranch(worktreePath, branchName, options.execRunner);
+              }
+              const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
+              if (existingPr) {
+                prNumberForSonar = existingPr.number;
+                openedPrUrl = existingPr.url;
+              } else {
+                const prBody = [
+                  `## Break It — Overnight Draft Verification (\`${currentJob.jobId}\`)`,
+                  '',
+                  '> Draft PR opened on a feature branch after passing local verification gates, for live SonarQube Cloud analysis. **Never auto-merged.**',
+                  `- Attack Pack: \`${options.ticket.pack}\``,
+                  `- Target: \`${options.ticket.filePath}:${options.ticket.line}\` (\`${options.ticket.symbolName}\`)`,
+                  `- Base -> Head SHA: \`${currentJob.baseSha.slice(0, 8)}\` -> \`${verifiedSha.slice(0, 8)}\``
+                ].join('\n');
+                openedPrUrl = createDraftPullRequest(
+                  worktreePath,
+                  {
+                    branchName,
+                    title: `fix(${options.ticket.pack}): ${options.ticket.symbolName} (${currentJob.jobId})`,
+                    body: prBody,
+                    repoSlug: options.repoSlug
+                  },
+                  options.execRunner
+                );
+                const afterPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
+                prNumberForSonar = afterPr?.number ?? null;
+              }
+              if (openedPrUrl) {
+                currentJob = options.store.updateJob(currentJob.jobId, { prUrl: openedPrUrl });
+              }
+              log(`Opened/adopted Draft PR #${prNumberForSonar ?? '?'} for live SonarQube Cloud verification: ${openedPrUrl ?? 'n/a'}`);
+            } catch (err) {
+              log(`Draft PR push/create for SonarQube skipped: ${err instanceof Error ? err.message : String(err)}`);
+            }
+            return prNumberForSonar;
           }
-          const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
-          if (existingPr) {
-            prNumberForSonar = existingPr.number;
-            openedPrUrl = existingPr.url;
-          } else {
-            const prBody = [
-              `## Break It — Overnight Draft Verification (\`${currentJob.jobId}\`)`,
-              '',
-              '> Draft PR opened on a feature branch strictly for live SonarQube Cloud analysis. **Never auto-merged.**',
-              `- Attack Pack: \`${options.ticket.pack}\``,
-              `- Target: \`${options.ticket.filePath}:${options.ticket.line}\` (\`${options.ticket.symbolName}\`)`,
-              `- Base -> Head SHA: \`${currentJob.baseSha.slice(0, 8)}\` -> \`${headSha.slice(0, 8)}\``
-            ].join('\n');
-            openedPrUrl = createDraftPullRequest(
-              worktreePath,
-              {
-                branchName,
-                title: `fix(${options.ticket.pack}): ${options.ticket.symbolName} (${currentJob.jobId})`,
-                body: prBody,
-                repoSlug: options.repoSlug
-              },
-              options.execRunner
-            );
-            const afterPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
-            prNumberForSonar = afterPr?.number ?? null;
-          }
-          if (openedPrUrl) {
-            currentJob = options.store.updateJob(currentJob.jobId, { prUrl: openedPrUrl });
-          }
-          log(`Opened/adopted Draft PR #${prNumberForSonar ?? '?'} for live SonarQube Cloud verification: ${openedPrUrl ?? 'n/a'}`);
-        } catch (err) {
-          log(`Draft PR push/create for SonarQube skipped: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      }
+        : undefined;
       log(`Running step [bailiff-verify] for ${currentJob.jobId} at ${headSha.slice(0, 8)}`);
       currentJob = options.store.updateJob(currentJob.jobId, { state: 'verifying' });
       verdict = await runBailiffVerification({
@@ -310,7 +324,7 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
         baselineTestSummary: options.baselineTestSummary,
         baselineGateConditionsHash: options.baselineGateConditionsHash,
         sonarClient: options.sonarClient,
-        prNumber: prNumberForSonar,
+        onLocalGatesPassed,
         sonarPollDelayMs: options.sonarPollDelayMs,
         ledger: options.ledger,
         execRunner: options.execRunner,

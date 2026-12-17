@@ -671,4 +671,188 @@ describe('Overnight Run A readiness upgrades', () => {
     );
     expect(repro.status).toBe('not_reproducible');
   });
+
+  it('skips try* fallback helpers, narrows bad-input noise, uses --mode ask for repro synthesis, enriches fixer prompts, and blocks remote PR creation on local gate failure', async () => {
+    const { scanRepository } = await import('../../src/actors/breaker.js');
+    const { buildFixerPrompt } = await import('../../src/runtime/tirion-runner.js');
+
+    const repo = makeTempDir('break-it-signal-');
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'sig', exports: './src/index.ts' }), 'utf8');
+    writeFileSync(
+      join(repo, 'src', 'index.ts'),
+      `
+export function tryReadCache(): string | null {
+  try {
+    return JSON.parse('{}') as string;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeLabel(raw: string): string {
+  return raw.trim();
+}
+
+export function parsePayload(raw: string): unknown {
+  return JSON.parse(raw);
+}
+`,
+      'utf8'
+    );
+    const tickets = scanRepository(repo, 'r-sig');
+    const tryTicket = tickets.find((t) => t.symbolName === 'tryReadCache' && t.pack === 'silent-failure');
+    expect(tryTicket?.benignSkipReason).toContain('try*');
+    expect(tickets.some((t) => t.symbolName === 'normalizeLabel')).toBe(false);
+    expect(tickets.some((t) => t.symbolName === 'parsePayload' && t.pack === 'bad-input')).toBe(true);
+
+    // buildFixerPrompt includes exact repro test path & code slice
+    const prompt = buildFixerPrompt({
+      jobId: 'j-ctx',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 10,
+      symbolName: 'readEvents',
+      attackVector: 'ENOTDIR',
+      expectedContract: 'throw loudly',
+      snippet: 'catch { return []; }',
+      reproSummary: 'AssertionError',
+      reproTestPath: 'test/break-it-repro/j-ctx.test.ts',
+      codeSlice: '9: try { ... } catch { return []; }'
+    });
+    expect(prompt).toContain('test/break-it-repro/j-ctx.test.ts');
+    expect(prompt).toContain('9: try { ... } catch { return []; }');
+
+    // synthesizeTargetedReproWithTirion passes read-only mode: 'ask'
+    let seenMode: string | undefined;
+    await synthesizeTargetedReproWithTirion({
+      worktreePath: repo,
+      stateDir: repo,
+      ticket: {
+        jobId: 'j-mode',
+        runId: 'r-sig',
+        pack: 'silent-failure',
+        filePath: 'src/index.ts',
+        line: 2,
+        symbolName: 'parsePayload',
+        ruleId: 'TEST',
+        severity: 'high',
+        isPublicExport: true,
+        snippet: '...',
+        attackVector: 'malformed',
+        expectedContract: 'throw'
+      },
+      vortexActive: false,
+      tirionRunner: async (opts) => {
+        seenMode = opts.mode;
+        return { exitCode: 0, outcome: 'completed', finalText: '', sessionId: 's', usage: {}, attempts: 1, durationMs: 5, stderrExcerpt: '' };
+      }
+    });
+    expect(seenMode).toBe('ask');
+
+    // When local Bailiff gates fail, workflow must NOT push branches or open Draft PRs on GitHub!
+    const wfDir = makeTempDir('break-it-no-orphan-pr-');
+    mkdirSync(join(wfDir, 'src'), { recursive: true });
+    writeFileSync(join(wfDir, 'src', 'a.ts'), 'export function f() { return 1; }\n', 'utf8');
+    const store = new BreakItStore(join(wfDir, 's.sqlite'));
+    const ledger = new HashChainedLedger(join(wfDir, 'l.jsonl'));
+    const baseSha = 'a'.repeat(40);
+    const headSha = 'c'.repeat(40);
+    store.createRun({ runId: 'r-fail', kind: 'manual', baseSha, gateConditionsHash: '', vortexStatus: 'unavailable_free_org' });
+    store.upsertJob({
+      jobId: 'j-fail',
+      runId: 'r-fail',
+      pack: 'silent-failure',
+      filePath: 'src/a.ts',
+      line: 1,
+      symbolName: 'f',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: true,
+      state: 'discovered',
+      baseSha
+    });
+    let pushedRemote = false;
+    let createdPr = false;
+    const mockExec: ExecRunner = (cmd, args) => {
+      if (cmd === 'git' && args[0] === 'rev-parse') return { status: 0, stdout: `${headSha}\n`, stderr: '' };
+      if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-only') return { status: 0, stdout: 'src/a.ts\n', stderr: '' };
+      if (cmd === 'git' && args[0] === 'diff') return { status: 0, stdout: '+++ b/src/a.ts\n+throw new Error("x");\n', stderr: '' };
+      if (cmd === 'git' && args[0] === 'push') {
+        pushedRemote = true;
+        return { status: 0, stdout: '', stderr: '' };
+      }
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+        createdPr = true;
+        return { status: 0, stdout: 'https://github.com/o/r/pull/1\n', stderr: '' };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const mockSonar = new SonarCloudClient({ baseUrl: 'https://sonarcloud.io', organization: 'o', projectKey: 'p' }, async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+      text: async () => ''
+    }));
+    try {
+      const out = await runCrashSafeJobWorkflow({
+        store,
+        ledger,
+        repoDir: wfDir,
+        stateDir: wfDir,
+        job: store.getJob('j-fail')!,
+        ticket: {
+          jobId: 'j-fail',
+          runId: 'r-fail',
+          pack: 'silent-failure',
+          filePath: 'src/a.ts',
+          line: 1,
+          symbolName: 'f',
+          ruleId: 'AST_EMPTY_CATCH',
+          severity: 'high',
+          isPublicExport: true,
+          snippet: 'catch {}',
+          attackVector: 'throw',
+          expectedContract: 'throw'
+        },
+        baselineTestSummary: { passed: 10, failed: 0, pending: 0, todo: 0, assertions: 10 },
+        baselineGateConditionsHash: '',
+        sonarClient: mockSonar,
+        vortexActive: false,
+        autoDraftPrForSonar: true,
+        execRunner: mockExec,
+        reproRunner: () => ({
+          jobId: 'j-fail',
+          pack: 'silent-failure',
+          status: 'proven_bug',
+          reproTestPath: 'test/r.test.ts',
+          reproCommand: 'vitest',
+          faultKind: 'throw',
+          observedOutcome: 'fail',
+          exitCode: 1,
+          durationMs: 5,
+          reason: 'proven'
+        }),
+        tirionRunner: async () => ({
+          exitCode: 0,
+          outcome: 'completed',
+          finalText: 'ok',
+          sessionId: 's-fail',
+          usage: {},
+          attempts: 1,
+          durationMs: 5,
+          stderrExcerpt: ''
+        }),
+        testRunner: () => ({
+          reproExitCode: 1,
+          reproOutput: 'still failing',
+          suiteSummary: { passed: 9, failed: 1, pending: 0, todo: 0, assertions: 9 }
+        })
+      });
+      expect(out.job.state).toBe('quarantined');
+      expect(pushedRemote).toBe(false);
+      expect(createdPr).toBe(false);
+    } finally {
+      store.close();
+    }
+  });
 });

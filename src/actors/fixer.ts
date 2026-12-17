@@ -7,6 +7,7 @@ import {
   type ExecRunner
 } from '../state/git-reconcile.js';
 import { buildFixerPrompt, runTirionHeadless, type TirionRunnerOptions } from '../runtime/tirion-runner.js';
+import { extractTargetCodeSlice } from './breaker.js';
 
 export interface FixerRunInput {
   repoDir: string;
@@ -37,6 +38,7 @@ export async function runFixerAttempt(input: FixerRunInput): Promise<PatchAttemp
     input.execRunner
   );
 
+  const codeSlice = extractTargetCodeSlice(worktreePath, input.ticket.filePath, input.ticket.line, 40);
   const prompt = buildFixerPrompt({
     jobId: input.job.jobId,
     pack: input.ticket.pack,
@@ -47,6 +49,8 @@ export async function runFixerAttempt(input: FixerRunInput): Promise<PatchAttemp
     expectedContract: input.ticket.expectedContract,
     snippet: input.ticket.snippet,
     reproSummary: input.repro.observedOutcome,
+    reproTestPath: input.repro.reproTestPath,
+    codeSlice,
     priorFailureReason: input.priorFailureReason
   });
 
@@ -55,7 +59,7 @@ export async function runFixerAttempt(input: FixerRunInput): Promise<PatchAttemp
     worktreePath,
     prompt,
     sessionStorePath: join(input.stateDir, '.omega', 'subagent-sessions.json'),
-    resumeSessionId: input.job.sessionId,
+    resumeSessionId: input.job.attempt <= 1 ? input.job.sessionId : undefined,
     vortexActive: input.vortexActive,
     timeoutSec: input.timeoutSec ?? 300,
     onPid: input.onPid

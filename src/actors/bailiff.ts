@@ -14,6 +14,7 @@ import { HashChainedLedger } from '../logging/ledger.js';
 import { checkProtectedPaths, checkTestDelta, scanUnifiedDiff } from '../verifier/anti-cheat-guard.js';
 import { assessCallerSafety } from '../verifier/caller-safety.js';
 import { evaluateProofPromotion } from '../verifier/proof-kernel.js';
+import { extractVitestFailureExcerpt } from './breaker.js';
 import {
   buildTargetTestEnv,
   getChangedFiles,
@@ -35,6 +36,7 @@ export interface BailiffOptions {
   baselineGateConditionsHash: string;
   sonarClient: SonarCloudClient | null;
   prNumber?: number | null;
+  onLocalGatesPassed?: (ctx: { headSha: string }) => Promise<number | null>;
   sonarPollAttempts?: number;
   sonarPollDelayMs?: number;
   ledger: HashChainedLedger;
@@ -105,7 +107,7 @@ function defaultTestRunner(mainRepoDir: string, worktreePath: string, reproTestP
       };
   return {
     reproExitCode: reproRes.status ?? 1,
-    reproOutput: `${reproRes.stdout ?? ''}\n${reproRes.stderr ?? ''}`.trim().slice(0, 600),
+    reproOutput: extractVitestFailureExcerpt(`${reproRes.stdout ?? ''}\n${reproRes.stderr ?? ''}`, 800),
     suiteSummary
   };
 }
@@ -182,7 +184,7 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
     passed: gate4Passed,
     reason: gate4Passed
       ? 'Exact same Break It repro test now passes against patched code.'
-      : `Re-attack still fails (exit ${testResult.reproExitCode}): ${testResult.reproOutput.slice(0, 180)}`
+      : `Re-attack still fails (exit ${testResult.reproExitCode}): ${extractVitestFailureExcerpt(testResult.reproOutput, 500)}`
   });
 
   // Gate 5: Caller-safety escalation check (RT-10).
@@ -194,15 +196,28 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
   });
 
   // Gate 6: Live SonarQube Cloud API quality-gate + exact headSha + gateConditionsHash check.
+  // Only publish a remote Draft PR via onLocalGatesPassed if all local verification gates (1-4) passed.
+  const localGatesPassed = gate1Passed && gate2Passed && gate3Passed && gate4Passed;
   let sonarSnapshot: SonarGateSnapshot | null = null;
   if (options.sonarClient) {
-    try {
-      const maxPolls = options.prNumber ? Math.max(1, options.sonarPollAttempts ?? 9) : 1;
-      const pollDelayMs = options.sonarPollDelayMs ?? 20_000;
-      for (let attempt = 1; attempt <= maxPolls; attempt += 1) {
-        sonarSnapshot = options.prNumber
-          ? await options.sonarClient.fetchPullRequestGateSnapshot(options.prNumber)
-          : await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
+    if (!localGatesPassed && options.onLocalGatesPassed) {
+      gates.push({
+        gate: 'sonar-quality-gate',
+        passed: false,
+        reason: 'Local verification gates failed — skipped remote Draft PR push & SonarQube poll.'
+      });
+    } else {
+      try {
+        let effectivePrNumber = options.prNumber ?? null;
+        if (!effectivePrNumber && localGatesPassed && options.onLocalGatesPassed) {
+          effectivePrNumber = await options.onLocalGatesPassed({ headSha });
+        }
+        const maxPolls = effectivePrNumber ? Math.max(1, options.sonarPollAttempts ?? 9) : 1;
+        const pollDelayMs = options.sonarPollDelayMs ?? 20_000;
+        for (let attempt = 1; attempt <= maxPolls; attempt += 1) {
+          sonarSnapshot = effectivePrNumber
+            ? await options.sonarClient.fetchPullRequestGateSnapshot(effectivePrNumber)
+            : await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
         const matched =
           sonarSnapshot.headSha.length > 0 &&
           (sonarSnapshot.headSha === headSha ||
@@ -237,12 +252,13 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
               ? 'gate_conditions_changed: SonarQube quality gate definition drifted from baseline hash.'
               : `sonar_gate_failed: live status is ${sonarSnapshot.status}.`
       });
-    } catch (error) {
-      gates.push({
-        gate: 'sonar-quality-gate',
-        passed: false,
-        reason: `SonarQube Cloud check failed: ${error instanceof Error ? error.message : String(error)}`
-      });
+      } catch (error) {
+        gates.push({
+          gate: 'sonar-quality-gate',
+          passed: false,
+          reason: `SonarQube Cloud check failed: ${error instanceof Error ? error.message : String(error)}`
+        });
+      }
     }
   } else if (options.offlineFallback) {
     gates.push({

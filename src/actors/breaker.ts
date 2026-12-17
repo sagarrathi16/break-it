@@ -12,6 +12,7 @@ import { runTirionHeadless, sanitizeUntrustedPromptText } from '../runtime/tirio
 
 const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup)|best[- ]effort/i;
 const BENIGN_CLEANUP_CALL_RE = /\b(unlink|unlinkSync|rm|rmSync|cancel|close|chmod|chmodSync|destroy)\s*\(/;
+const BENIGN_HELPER_PREFIX_RE = /^(?:try|optional|maybe|bestEffort)[A-Z_]/;
 
 function makeJobId(pack: AttackPack, filePath: string, line: number, symbol: string): string {
   const hash = createHash('sha256')
@@ -188,7 +189,11 @@ function analyzeSourceFile(
           benign
         );
       } else if (stmts.length === 1 && ts.isReturnStatement(stmts[0]!) && isLiteralDefault(stmts[0]!.expression)) {
-        const benign = detectBenignSkip(sf, node);
+        const benign =
+          detectBenignSkip(sf, node) ??
+          (BENIGN_HELPER_PREFIX_RE.test(symbolName)
+            ? 'Intentional try*/optional* fallback helper documented in function name'
+            : undefined);
         push(
           'silent-failure',
           node,
@@ -318,7 +323,7 @@ function analyzeSourceFile(
     // Pack #1 extra: exported parsers/validators accepting strings/numbers/arrays
     if (ts.isFunctionDeclaration(node) && node.name && isExportedNode(node)) {
       const name = node.name.text;
-      if (/^(parse|decode|resolve|normalize|format|validate|peek)/i.test(name) && node.parameters.length >= 1) {
+      if (/^(parse|decode|validate)/i.test(name) && node.parameters.length >= 1) {
         push(
           'bad-input',
           node,
@@ -538,14 +543,16 @@ export async function synthesizeTargetedReproWithTirion(input: {
   const depth = relDir.split('/').length;
   const relImportPrefix = '../'.repeat(depth);
   const slice = sanitizeUntrustedPromptText(
-    extractTargetCodeSlice(input.worktreePath, input.ticket.filePath, input.ticket.line, 40)
+    extractTargetCodeSlice(input.worktreePath, input.ticket.filePath, input.ticket.line, 70)
   );
   const prompt = [
     `Write ONLY ONE concise TypeScript Vitest test file (no prose, no edits to repo files) that reproduces the suspected ${input.ticket.pack} bug in ${input.ticket.filePath}:${input.ticket.line} (${input.ticket.symbolName}).`,
-    `Import the target from "${relImportPrefix}${input.ticket.filePath.replace(/\.ts$/, '.js')}" (and any path/helper exports from the repo if needed, so OS temp dirs match Windows & Linux!).`,
-    `Use os.tmpdir() for any filesystem test and always clean up in finally {}.`,
+    `Import the target from "${relImportPrefix}${input.ticket.filePath.replace(/\.ts$/, '.js')}" (never pass dummy URLs unless the function's parameter actually takes a URL!).`,
+    `For filesystem functions (e.g. historyDir, configPath, statePath), create an isolated scratch directory or non-directory path with fs/os.tmpdir() (e.g. make a regular file where a directory is expected to trigger ENOTDIR!) and always clean up in finally {}.`,
+    `Do NOT call grep, glob, shell, write_file, or workspace scans — everything needed is in the code slice below. Emit ONLY a single \`\`\`ts code block directly in your final answer.`,
     `Attack vector: ${input.ticket.attackVector}`,
     `Expected honest contract: ${input.ticket.expectedContract}`,
+    `CRITICAL VITEST RULE: If fixing the bug makes the target throw/reject on failure, ALWAYS wrap the call inside \`await expect(...).rejects.toThrow()\` (async) or \`expect(() => ...).toThrow()\` (sync). NEVER call the target bare followed by \`expect(result).not.toEqual(...)\` — an uncaught throw breaks the test even after the bug is fixed!`,
     `Rules: strictly NO .skip/.only/.todo/NOSONAR, NO mocks of the target function itself, assert the HONEST expected behavior so the test FAILS on the buggy unmodified code and PASSES once fixed.`,
     `Output ONLY a single \`\`\`ts code block.`,
     '',
@@ -560,8 +567,9 @@ export async function synthesizeTargetedReproWithTirion(input: {
     prompt,
     sessionStorePath: join(input.stateDir, '.omega', 'subagent-sessions.json'),
     vortexActive: input.vortexActive,
-    timeoutSec: 90,
-    maxModelRequests: 3,
+    mode: 'ask',
+    timeoutSec: 120,
+    maxModelRequests: 8,
     maxRetries: 2,
     retryBackoffMs: [10_000, 25_000]
   });
@@ -570,6 +578,15 @@ export async function synthesizeTargetedReproWithTirion(input: {
     return { source: null, attempts: res.attempts, sessionId: res.sessionId };
   }
   return { source: code, attempts: res.attempts, sessionId: res.sessionId };
+}
+
+export function extractVitestFailureExcerpt(output: string, maxLen: number = 800): string {
+  const trimmed = output.trim();
+  const marker = trimmed.search(/FAIL\s+|AssertionError|Error:/);
+  if (marker >= 0) {
+    return trimmed.slice(marker, marker + maxLen);
+  }
+  return trimmed.slice(-maxLen);
 }
 
 export function runVitestRepro(
@@ -615,7 +632,7 @@ export function runVitestRepro(
       reproTestPath: relTestFile,
       reproCommand: `node node_modules/vitest/vitest.mjs run --allowOnly=false ${relTestFile}`,
       faultKind: ticket.attackVector,
-      observedOutcome: output.slice(0, 600),
+      observedOutcome: extractVitestFailureExcerpt(output, 800),
       exitCode,
       durationMs,
       reason:
