@@ -1,8 +1,44 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reclaimStaleGitIndexLock } from './locks.js';
+
+const TARGET_TEST_FORBIDDEN_ENV_KEYS = new Set([
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'SONAR_TOKEN',
+  'NIGHTSHIFT_OPERATOR_TOKEN',
+  'NIGHTSHIFT_OPERATOR_TOKEN_SHA256',
+  'TIRION_VORTEX_TOKEN',
+  'GEMINI_API_KEY',
+  'OPENROUTER_API_KEY',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY'
+]);
+
+export function canonicalizePath(targetPath: string): string {
+  const resolved = resolve(targetPath);
+  if (!existsSync(resolved)) {
+    return resolved;
+  }
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+export function buildTargetTestEnv(sourceEnv: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, val] of Object.entries(sourceEnv)) {
+    if (TARGET_TEST_FORBIDDEN_ENV_KEYS.has(key)) continue;
+    if (typeof val === 'string') {
+      env[key] = val;
+    }
+  }
+  return env;
+}
 
 export interface CommandOutput {
   status: number;
@@ -164,8 +200,10 @@ export function resolveVitestRunner(repoDir: string, targetRoot: string): {
   cwd: string;
   argsPrefix: string[];
 } {
-  const repoVitest = join(repoDir, 'node_modules', 'vitest', 'vitest.mjs');
-  const targetVitest = join(targetRoot, 'node_modules', 'vitest', 'vitest.mjs');
+  const canonRepo = canonicalizePath(repoDir);
+  const canonTarget = canonicalizePath(targetRoot);
+  const repoVitest = join(canonRepo, 'node_modules', 'vitest', 'vitest.mjs');
+  const targetVitest = join(canonTarget, 'node_modules', 'vitest', 'vitest.mjs');
   const localVitest = resolve(
     dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -175,12 +213,16 @@ export function resolveVitestRunner(repoDir: string, targetRoot: string): {
     'vitest.mjs'
   );
   if (existsSync(repoVitest)) {
-    return { vitestEntry: repoVitest, cwd: repoDir, argsPrefix: ['run', '--root', targetRoot] };
+    return {
+      vitestEntry: repoVitest,
+      cwd: canonRepo,
+      argsPrefix: canonRepo === canonTarget ? ['run'] : ['run', '--root', canonTarget]
+    };
   }
   if (existsSync(targetVitest)) {
-    return { vitestEntry: targetVitest, cwd: targetRoot, argsPrefix: ['run'] };
+    return { vitestEntry: targetVitest, cwd: canonTarget, argsPrefix: ['run'] };
   }
-  return { vitestEntry: localVitest, cwd: targetRoot, argsPrefix: ['run'] };
+  return { vitestEntry: localVitest, cwd: canonTarget, argsPrefix: ['run'] };
 }
 
 export function resetWorktreeHard(
@@ -216,13 +258,14 @@ export function checkRemoteBranchExists(
 export function findExistingPullRequest(
   repoDir: string,
   branchName: string,
-  exec: ExecRunner = defaultExecRunner
+  exec: ExecRunner = defaultExecRunner,
+  repoSlug?: string
 ): { number: number; url: string; state: string } | null {
-  const res = exec(
-    'gh',
-    ['pr', 'list', '--head', branchName, '--state', 'all', '--json', 'number,url,state'],
-    repoDir
-  );
+  const args = ['pr', 'list', '--head', branchName, '--state', 'all', '--json', 'number,url,state'];
+  if (repoSlug && repoSlug !== 'local/target') {
+    args.push('--repo', repoSlug);
+  }
+  const res = exec('gh', args, repoDir);
   if (res.status !== 0 || res.stdout.trim().length === 0) {
     return null;
   }
@@ -262,6 +305,7 @@ export function createDraftPullRequest(
     branchName: string;
     title: string;
     body: string;
+    repoSlug?: string;
     baseBranch?: string;
     labels?: readonly string[];
   },
@@ -278,6 +322,9 @@ export function createDraftPullRequest(
     '--body',
     input.body
   ];
+  if (input.repoSlug && input.repoSlug !== 'local/target') {
+    args.push('--repo', input.repoSlug);
+  }
   if (input.baseBranch) {
     args.push('--base', input.baseBranch);
   }

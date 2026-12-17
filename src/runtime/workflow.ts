@@ -266,7 +266,7 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
           if (remoteSha !== headSha) {
             pushBranch(worktreePath, branchName, options.execRunner);
           }
-          const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner);
+          const existingPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
           if (existingPr) {
             prNumberForSonar = existingPr.number;
             openedPrUrl = existingPr.url;
@@ -284,11 +284,12 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
               {
                 branchName,
                 title: `fix(${options.ticket.pack}): ${options.ticket.symbolName} (${currentJob.jobId})`,
-                body: prBody
+                body: prBody,
+                repoSlug: options.repoSlug
               },
               options.execRunner
             );
-            const afterPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner);
+            const afterPr = findExistingPullRequest(options.repoDir, branchName, options.execRunner, options.repoSlug);
             prNumberForSonar = afterPr?.number ?? null;
           }
           if (openedPrUrl) {

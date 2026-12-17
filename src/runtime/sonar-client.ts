@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { SonarGateSnapshot, VortexStatus } from '../types.js';
 
 export interface SonarConfig {
@@ -226,12 +228,68 @@ export function interpretVortexStatusExitCode(exitCode: number): VortexStatus {
   return 'error';
 }
 
+export interface TargetSonarEnvOptions {
+  projectKeyOverride?: string;
+  organizationOverride?: string;
+  repoSlug?: string;
+  repoDir?: string;
+}
+
+export function readSonarProjectKeyFromRepo(repoDir?: string): { projectKey: string; organization?: string } | null {
+  if (!repoDir) return null;
+  const propsPath = join(repoDir, 'sonar-project.properties');
+  if (!existsSync(propsPath)) return null;
+  const text = readFileSync(propsPath, 'utf8');
+  const keyMatch = /^sonar\.projectKey=(.+)$/m.exec(text);
+  if (!keyMatch?.[1]) return null;
+  const orgMatch = /^sonar\.organization=(.+)$/m.exec(text);
+  return {
+    projectKey: keyMatch[1].trim(),
+    organization: orgMatch?.[1]?.trim() || undefined
+  };
+}
+
 export function loadSonarConfigFromEnv(): SonarConfig | null {
   const organization = process.env.SONAR_ORG?.trim();
   const projectKey = process.env.SONAR_PROJECT_KEY?.trim();
   if (!organization || !projectKey) {
     return null;
   }
+  return {
+    baseUrl: process.env.SONAR_HOST_URL?.trim() || 'https://sonarcloud.io',
+    organization,
+    projectKey,
+    token: process.env.SONAR_TOKEN?.trim() || undefined
+  };
+}
+
+export function loadTargetSonarConfigFromEnv(options: TargetSonarEnvOptions = {}): SonarConfig | null {
+  const repoProps = readSonarProjectKeyFromRepo(options.repoDir);
+  const organization =
+    options.organizationOverride?.trim() ||
+    process.env.TARGET_SONAR_ORG?.trim() ||
+    repoProps?.organization ||
+    process.env.SONAR_ORG?.trim();
+
+  const explicitOverride = options.projectKeyOverride?.trim();
+  const targetEnvKey = process.env.TARGET_SONAR_PROJECT_KEY?.trim();
+  const fallbackEnvKey = process.env.SONAR_PROJECT_KEY?.trim();
+  const projectKey = explicitOverride || targetEnvKey || repoProps?.projectKey || fallbackEnvKey;
+
+  if (!organization || !projectKey) {
+    return null;
+  }
+
+  // Fail closed rather than polling the wrong SonarCloud project when targeting an external repo.
+  if (!explicitOverride && !repoProps && options.repoSlug && options.repoSlug !== 'local/target') {
+    const slugRepo = options.repoSlug.split('/').pop()?.toLowerCase() ?? '';
+    if (slugRepo.length > 0 && !projectKey.toLowerCase().includes(slugRepo)) {
+      throw new Error(
+        `Target repo "${options.repoSlug}" does not match SonarQube projectKey "${projectKey}". Set TARGET_SONAR_PROJECT_KEY or pass --sonar-project.`
+      );
+    }
+  }
+
   return {
     baseUrl: process.env.SONAR_HOST_URL?.trim() || 'https://sonarcloud.io',
     organization,

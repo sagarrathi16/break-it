@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,7 +16,12 @@ import {
   resolveVitestRunner,
   type ExecRunner
 } from '../../src/state/git-reconcile.js';
-import { SonarCloudClient } from '../../src/runtime/sonar-client.js';
+import {
+  SonarCloudClient,
+  loadTargetSonarConfigFromEnv,
+  readSonarProjectKeyFromRepo
+} from '../../src/runtime/sonar-client.js';
+import { parseCliArgs } from '../../src/cli/args.js';
 import { HashChainedLedger } from '../../src/logging/ledger.js';
 import { BreakItStore } from '../../src/state/store.js';
 import { runCrashSafeJobWorkflow } from '../../src/runtime/workflow.js';
@@ -491,5 +496,179 @@ describe('Overnight Run A readiness upgrades', () => {
       store.close();
       rmSync(join(dir, '.break-it-worktrees'), { recursive: true, force: true });
     }
+  });
+
+  it('separates TARGET_SONAR_PROJECT_KEY from coordinator SONAR_PROJECT_KEY, parses sonar flags, and passes --repo on fork PR calls', async () => {
+    const parsed = parseCliArgs([
+      'shift',
+      '--repo',
+      'c:/tmp/sift',
+      '--repo-slug',
+      'sagarrathi16/sift',
+      '--sonar-project',
+      'sagarrathi16_sift',
+      '--sonar-org',
+      'sagarrathi16'
+    ]);
+    expect(parsed.flags['sonar-project']).toBe('sagarrathi16_sift');
+    expect(parsed.flags['sonar-org']).toBe('sagarrathi16');
+
+    const prevOrg = process.env.SONAR_ORG;
+    const prevKey = process.env.SONAR_PROJECT_KEY;
+    const prevTargetKey = process.env.TARGET_SONAR_PROJECT_KEY;
+    const prevTargetOrg = process.env.TARGET_SONAR_ORG;
+
+    try {
+      process.env.SONAR_ORG = 'sagarrathi16';
+      process.env.SONAR_PROJECT_KEY = 'sagarrathi16_break-it';
+      delete process.env.TARGET_SONAR_PROJECT_KEY;
+      delete process.env.TARGET_SONAR_ORG;
+
+      // Refuses to silently poll break-it when targeting sagarrathi16/sift!
+      expect(() => loadTargetSonarConfigFromEnv({ repoSlug: 'sagarrathi16/sift' })).toThrow(
+        /does not match SonarQube projectKey/
+      );
+
+      // Uses target repo's own sonar-project.properties when present
+      const propsDir = makeTempDir('break-it-sonar-props-');
+      writeFileSync(propsDir + '/sonar-project.properties', 'sonar.projectKey=custom_target\nsonar.organization=custom_org\n', 'utf8');
+      expect(readSonarProjectKeyFromRepo(propsDir)).toEqual({ projectKey: 'custom_target', organization: 'custom_org' });
+      expect(loadTargetSonarConfigFromEnv({ repoDir: propsDir, repoSlug: 'sagarrathi16/custom' })).toMatchObject({
+        organization: 'custom_org',
+        projectKey: 'custom_target'
+      });
+
+      // Uses TARGET_SONAR_PROJECT_KEY when set
+      process.env.TARGET_SONAR_PROJECT_KEY = 'sagarrathi16_sift';
+      process.env.TARGET_SONAR_ORG = 'sagarrathi16';
+      expect(loadTargetSonarConfigFromEnv({ repoSlug: 'sagarrathi16/sift' })?.projectKey).toBe('sagarrathi16_sift');
+
+      // Explicit override beats env
+      expect(
+        loadTargetSonarConfigFromEnv({
+          projectKeyOverride: 'override_proj',
+          organizationOverride: 'override_org',
+          repoSlug: 'other/repo'
+        })
+      ).toMatchObject({ projectKey: 'override_proj', organization: 'override_org' });
+    } finally {
+      if (prevOrg === undefined) delete process.env.SONAR_ORG;
+      else process.env.SONAR_ORG = prevOrg;
+      if (prevKey === undefined) delete process.env.SONAR_PROJECT_KEY;
+      else process.env.SONAR_PROJECT_KEY = prevKey;
+      if (prevTargetKey === undefined) delete process.env.TARGET_SONAR_PROJECT_KEY;
+      else process.env.TARGET_SONAR_PROJECT_KEY = prevTargetKey;
+      if (prevTargetOrg === undefined) delete process.env.TARGET_SONAR_ORG;
+      else process.env.TARGET_SONAR_ORG = prevTargetOrg;
+    }
+
+    // Verify fork-safe --repo sagarrathi16/sift forwarding to gh pr list / create
+    const { findExistingPullRequest, createDraftPullRequest } = await import('../../src/state/git-reconcile.js');
+    const seenArgs: string[][] = [];
+    const exec: ExecRunner = (_cmd, args) => {
+      seenArgs.push([...args]);
+      if (args[1] === 'list') {
+        return { status: 0, stdout: '[]', stderr: '' };
+      }
+      return { status: 0, stdout: 'https://github.com/sagarrathi16/sift/pull/99\n', stderr: '' };
+    };
+    expect(findExistingPullRequest('.', 'break-it/test', exec, 'sagarrathi16/sift')).toBeNull();
+    const createdUrl = createDraftPullRequest(
+      '.',
+      { branchName: 'break-it/test', title: 'fix', body: 'body', repoSlug: 'sagarrathi16/sift' },
+      exec
+    );
+    expect(createdUrl).toBe('https://github.com/sagarrathi16/sift/pull/99');
+    expect(seenArgs[0]).toContain('--repo');
+    expect(seenArgs[0]).toContain('sagarrathi16/sift');
+    expect(seenArgs[1]).toContain('--repo');
+    expect(seenArgs[1]).toContain('sagarrathi16/sift');
+  });
+
+  it('canonicalizes repo paths, strips secrets from target test env, prioritizes public exports, and marks missing exports not_reproducible', async () => {
+    const {
+      canonicalizePath,
+      buildTargetTestEnv,
+      resolveVitestRunner: resolveRunner
+    } = await import('../../src/state/git-reconcile.js');
+    const { pickDiversePendingJobs: pickPending } = await import('../../src/cli/shift-helpers.js');
+    const { runVitestRepro } = await import('../../src/actors/breaker.js');
+
+    const repo = makeTempDir('break-it-canon-');
+    mkdirSync(join(repo, 'node_modules', 'vitest'), { recursive: true });
+    writeFileSync(join(repo, 'node_modules', 'vitest', 'vitest.mjs'), '', 'utf8');
+    const canon = canonicalizePath(repo);
+    expect(existsSync(canon)).toBe(true);
+    // When repoDir === targetRoot, omit redundant --root flag (avoids Windows drive-case Vitest hangs).
+    expect(resolveRunner(repo, repo).argsPrefix).toEqual(['run']);
+
+    const scrubbed = buildTargetTestEnv({
+      PATH: 'C:\\Windows\\System32',
+      GEMINI_API_KEY: 'secret-gemini',
+      SONAR_TOKEN: 'secret-sonar',
+      GH_TOKEN: 'secret-gh',
+      CUSTOM_SAFE_FLAG: 'keep-me'
+    });
+    expect(scrubbed.GEMINI_API_KEY).toBeUndefined();
+    expect(scrubbed.SONAR_TOKEN).toBeUndefined();
+    expect(scrubbed.GH_TOKEN).toBeUndefined();
+    expect(scrubbed.CUSTOM_SAFE_FLAG).toBe('keep-me');
+
+    const baseJob = {
+      runId: 'r1',
+      pack: 'silent-failure' as const,
+      filePath: 'src/a.ts',
+      line: 1,
+      ruleId: 'AST_LITERAL_RETURN_CATCH',
+      state: 'discovered' as const,
+      attempt: 0,
+      maxAttempts: 2,
+      branchName: null,
+      baseSha: 'a'.repeat(40),
+      headSha: null,
+      sessionId: null,
+      claimToken: null,
+      claimExpiresAt: null,
+      proofReceiptId: null,
+      idempotencyKey: null,
+      skipOrRejectReason: null,
+      reproEvidenceJson: null,
+      prUrl: null,
+      updatedAtUtc: '2026-12-17T00:00:00Z'
+    };
+    const picked = pickPending(
+      [
+        { ...baseJob, jobId: 'brk-sil-0000aaaa', symbolName: 'internalHelper', isPublicExport: false },
+        { ...baseJob, jobId: 'brk-sil-ffffzzzz', symbolName: 'publicApi', isPublicExport: true }
+      ],
+      1
+    );
+    expect(picked[0]?.jobId).toBe('brk-sil-ffffzzzz');
+
+    // Missing export / undefined target function must classify as not_reproducible rather than false proven_bug.
+    const probeRepo = makeTempDir('break-it-unexported-');
+    mkdirSync(join(probeRepo, 'src'), { recursive: true });
+    writeFileSync(join(probeRepo, 'src', 'priv.ts'), 'export const x = 1;\n', 'utf8');
+    const repro = runVitestRepro(
+      probeRepo,
+      {
+        jobId: 'brk-sil-priv1',
+        runId: 'r1',
+        pack: 'silent-failure',
+        filePath: 'src/priv.ts',
+        line: 1,
+        symbolName: 'privateOnly',
+        ruleId: 'AST_LITERAL_RETURN_CATCH',
+        severity: 'medium',
+        isPublicExport: false,
+        snippet: 'catch { return []; }',
+        attackVector: 'throw',
+        expectedContract: 'loud'
+      },
+      25_000,
+      "import { it, expect } from 'vitest';\nit('checks export', async () => {\n  const mod = await import('../src/priv.ts');\n  expect(typeof (mod as Record<string, unknown>)['privateOnly']).toBe('function');\n});\n",
+      process.cwd()
+    );
+    expect(repro.status).toBe('not_reproducible');
   });
 });

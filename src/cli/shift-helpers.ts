@@ -9,15 +9,17 @@ const PACK_PRIORITY = [
 ] as const;
 
 export function pickDiversePendingJobs(jobs: readonly JobRecord[], limit: number): JobRecord[] {
-  const eligible = jobs.filter(
-    (j) =>
-      j.state === 'discovered' ||
-      j.state === 'proven_bug' ||
-      j.state === 'patching' ||
-      j.state === 'patched' ||
-      j.state === 'verifying' ||
-      j.state === 'rejected'
-  );
+  const eligible = jobs
+    .filter(
+      (j) =>
+        j.state === 'discovered' ||
+        j.state === 'proven_bug' ||
+        j.state === 'patching' ||
+        j.state === 'patched' ||
+        j.state === 'verifying' ||
+        j.state === 'rejected'
+    )
+    .sort((a, b) => Number(b.isPublicExport) - Number(a.isPublicExport) || a.jobId.localeCompare(b.jobId));
   const buckets = new Map<string, JobRecord[]>(PACK_PRIORITY.map((p) => [p, []]));
   for (const job of eligible) {
     buckets.get(job.pack)?.push(job);

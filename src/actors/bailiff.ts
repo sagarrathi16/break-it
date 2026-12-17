@@ -14,7 +14,14 @@ import { HashChainedLedger } from '../logging/ledger.js';
 import { checkProtectedPaths, checkTestDelta, scanUnifiedDiff } from '../verifier/anti-cheat-guard.js';
 import { assessCallerSafety } from '../verifier/caller-safety.js';
 import { evaluateProofPromotion } from '../verifier/proof-kernel.js';
-import { getChangedFiles, getHeadSha, getUnifiedDiff, resolveVitestRunner, type ExecRunner } from '../state/git-reconcile.js';
+import {
+  buildTargetTestEnv,
+  getChangedFiles,
+  getHeadSha,
+  getUnifiedDiff,
+  resolveVitestRunner,
+  type ExecRunner
+} from '../state/git-reconcile.js';
 
 export const BAILIFF_VERIFIER_ID = 'bailiff.verifier';
 export const FIXER_PRODUCER_ID = 'fixer.tirion';
@@ -66,6 +73,8 @@ function runVitestCommand(mainRepoDir: string, worktreePath: string, vitestArgs:
   const vitest = resolveVitestRunner(mainRepoDir, worktreePath);
   return spawnSync(process.execPath, [vitest.vitestEntry, ...vitest.argsPrefix, ...vitestArgs], {
     cwd: vitest.cwd,
+    env: buildTargetTestEnv(),
+    stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     windowsHide: true,
     timeout: timeoutMs
@@ -83,7 +92,7 @@ function defaultTestRunner(mainRepoDir: string, worktreePath: string, reproTestP
     mainRepoDir,
     worktreePath,
     ['--allowOnly=false', '--reporter=json', `--outputFile=${jsonOut}`],
-    120_000
+    180_000
   );
   const suiteSummary = existsSync(jsonOut)
     ? defaultParseVitestJson(jsonOut)
@@ -188,7 +197,7 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
   let sonarSnapshot: SonarGateSnapshot | null = null;
   if (options.sonarClient) {
     try {
-      const maxPolls = options.prNumber ? Math.max(1, options.sonarPollAttempts ?? 6) : 1;
+      const maxPolls = options.prNumber ? Math.max(1, options.sonarPollAttempts ?? 9) : 1;
       const pollDelayMs = options.sonarPollDelayMs ?? 20_000;
       for (let attempt = 1; attempt <= maxPolls; attempt += 1) {
         sonarSnapshot = options.prNumber

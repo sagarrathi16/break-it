@@ -7,7 +7,7 @@ import ts from 'typescript';
 import type { AttackPack, ReproEvidence, SeverityLevel, SuspectTicket } from '../types.js';
 import type { SonarIssue } from '../runtime/sonar-client.js';
 import { getPublicEntrypointFiles } from '../verifier/caller-safety.js';
-import { resolveVitestRunner } from '../state/git-reconcile.js';
+import { buildTargetTestEnv, resolveVitestRunner } from '../state/git-reconcile.js';
 import { runTirionHeadless, sanitizeUntrustedPromptText } from '../runtime/tirion-runner.js';
 
 const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup)|best[- ]effort/i;
@@ -598,14 +598,16 @@ export function runVitestRepro(
         encoding: 'utf8',
         windowsHide: true,
         timeout: timeoutMs,
-        env: { ...process.env, TMPDIR: scratchDir, TEMP: scratchDir, TMP: scratchDir }
+        env: { ...buildTargetTestEnv(process.env), TMPDIR: scratchDir, TEMP: scratchDir, TMP: scratchDir },
+        stdio: ['ignore', 'pipe', 'pipe']
       }
     );
     const durationMs = Date.now() - startMs;
     const exitCode = res.status ?? 1;
     const output = `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim();
+    const unisolatedProbe = /expected 'undefined' to be 'function'|is not a function|Cannot find module|Failed to load url/i.test(output);
     const status: ReproEvidence['status'] =
-      exitCode === 0 ? 'already_safe' : output.includes('AssertionError') ? 'proven_bug' : 'not_reproducible';
+      exitCode === 0 ? 'already_safe' : output.includes('AssertionError') && !unisolatedProbe ? 'proven_bug' : 'not_reproducible';
     return {
       jobId: ticket.jobId,
       pack: ticket.pack,

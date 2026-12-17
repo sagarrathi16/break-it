@@ -5,11 +5,15 @@ import { spawnSync } from 'node:child_process';
 import { parseCliArgs, getIntFlag, getStringFlag } from './args.js';
 import { BreakItStore } from '../state/store.js';
 import { acquireLock, releaseLock } from '../state/locks.js';
-import { getHeadSha } from '../state/git-reconcile.js';
+import {
+  buildTargetTestEnv,
+  canonicalizePath,
+  getHeadSha,
+  resolveVitestRunner
+} from '../state/git-reconcile.js';
 import { HashChainedLedger, verifyLedgerChain } from '../logging/ledger.js';
 import { formatDualTimestamp } from '../logging/redactor.js';
 import type { TestSummary } from '../types.js';
-import { resolveVitestRunner } from '../state/git-reconcile.js';
 import { pickDiversePendingJobs, readVitestSummaryJson } from './shift-helpers.js';
 import { scanRepository, summarizeScanCounts } from '../actors/breaker.js';
 import { compileMorningReport, writeMorningReportFiles } from '../actors/clerk.js';
@@ -17,7 +21,8 @@ import { promoteVerifiedJob } from '../control/promote-gate.js';
 import {
   SonarCloudClient,
   interpretVortexStatusExitCode,
-  loadSonarConfigFromEnv
+  loadSonarConfigFromEnv,
+  loadTargetSonarConfigFromEnv
 } from '../runtime/sonar-client.js';
 import { probeTirionVortexStatus, resolveTirionBinary } from '../runtime/tirion-runner.js';
 import { runPatrolShift } from '../runtime/scheduler.js';
@@ -103,13 +108,21 @@ function runDoctor(flags: Record<string, string | boolean>): number {
 }
 
 async function runScan(flags: Record<string, string | boolean>): Promise<number> {
-  const repoDir = resolve(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '.');
+  const repoDir = canonicalizePath(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '.');
   if (!existsSync(repoDir)) {
     throw new Error(`Target repo does not exist: ${repoDir}`);
   }
   const runId = getStringFlag(flags, 'run-id') ?? `scan-${Date.now()}`;
-  const sonarCfg = loadSonarConfigFromEnv();
-  const sonarIssues = sonarCfg && !flags['offline-fallback']
+  const repoSlug = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
+  const sonarCfg = flags['offline-fallback']
+    ? null
+    : loadTargetSonarConfigFromEnv({
+        projectKeyOverride: getStringFlag(flags, 'sonar-project'),
+        organizationOverride: getStringFlag(flags, 'sonar-org'),
+        repoSlug,
+        repoDir
+      });
+  const sonarIssues = sonarCfg
     ? await new SonarCloudClient(sonarCfg).fetchIssues().catch(() => [])
     : [];
   const tickets = scanRepository(repoDir, runId, sonarIssues);
@@ -141,14 +154,14 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
   if (offlineFallback) {
     console.error('[OFFLINE_FALLBACK — NOT A LIVE RUN]');
   }
-  const repoDir = resolve(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '');
+  const repoDir = canonicalizePath(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '');
   if (!repoDir || !existsSync(repoDir)) {
     throw new Error('Provide --repo <path-to-target-fork> (or set TARGET_REPO_PATH).');
   }
-  const stateDir = resolve(getStringFlag(flags, 'state-dir') ?? join(process.cwd(), '.break-it-state'));
-  const runsDir = resolve(getStringFlag(flags, 'runs-dir') ?? join(process.cwd(), 'runs'));
-  const artifactsDir = resolve(getStringFlag(flags, 'artifacts-dir') ?? join(process.cwd(), 'artifacts'));
-  const reportsDir = resolve(getStringFlag(flags, 'out-dir') ?? join(process.cwd(), 'reports'));
+  const stateDir = canonicalizePath(getStringFlag(flags, 'state-dir') ?? join(process.cwd(), '.break-it-state'));
+  const runsDir = canonicalizePath(getStringFlag(flags, 'runs-dir') ?? join(process.cwd(), 'runs'));
+  const artifactsDir = canonicalizePath(getStringFlag(flags, 'artifacts-dir') ?? join(process.cwd(), 'artifacts'));
+  const reportsDir = canonicalizePath(getStringFlag(flags, 'out-dir') ?? join(process.cwd(), 'reports'));
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(runsDir, { recursive: true });
 
@@ -171,7 +184,15 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
     }
 
     const baseSha = getStringFlag(flags, 'base-sha') ?? getHeadSha(repoDir);
-    const sonarCfg = loadSonarConfigFromEnv();
+    const repoSlug = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
+    const sonarCfg = offlineFallback
+      ? null
+      : loadTargetSonarConfigFromEnv({
+          projectKeyOverride: getStringFlag(flags, 'sonar-project'),
+          organizationOverride: getStringFlag(flags, 'sonar-org'),
+          repoSlug,
+          repoDir
+        });
     const sonarClient = sonarCfg && !offlineFallback ? new SonarCloudClient(sonarCfg) : null;
     const vortexStatus = offlineFallback
       ? 'unavailable_free_org'
@@ -215,7 +236,6 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
     const maxShiftCalls = getIntFlag(flags, 'max-tirion-calls', 18, 1, 100);
     const useTargetedRepro = Boolean(flags['targeted-repro']);
     const autoDraftPrForSonar = Boolean(flags['auto-draft-pr-for-sonar']);
-    const repoSlug = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
     const humanLogPath = join(runsDir, `night-shift-${runId}.log`);
     const writeLog = (msg: string): void => {
       const { tsUtc, tsIst } = formatDualTimestamp();
@@ -225,7 +245,9 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
     };
     const ticketById = new Map(tickets.map((t) => [t.jobId, t]));
 
-    writeLog(`Starting Break It shift ${runId} (${epochs} epochs, interval=${epochIntervalMs}ms, maxTirionCalls=${maxShiftCalls}, targetedRepro=${useTargetedRepro}, autoDraftPrForSonar=${autoDraftPrForSonar})`);
+    writeLog(
+      `Starting Break It shift ${runId} (${epochs} epochs, interval=${epochIntervalMs}ms, maxTirionCalls=${maxShiftCalls}, targetedRepro=${useTargetedRepro}, autoDraftPrForSonar=${autoDraftPrForSonar}, sonarProject=${sonarCfg ? `${sonarCfg.organization}/${sonarCfg.projectKey}` : 'none'})`
+    );
 
     let baselineTestSummary: TestSummary | null = null;
     if (!offlineFallback) {
@@ -234,7 +256,14 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
       const baseRes = spawnSync(
         process.execPath,
         [vitest.vitestEntry, ...vitest.argsPrefix, '--allowOnly=false', '--reporter=json', `--outputFile=${summaryPath}`],
-        { cwd: vitest.cwd, encoding: 'utf8', windowsHide: true, timeout: 120_000 }
+        {
+          cwd: vitest.cwd,
+          env: buildTargetTestEnv(),
+          stdio: ['ignore', 'pipe', 'pipe'],
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 180_000
+        }
       );
       baselineTestSummary = readVitestSummaryJson(summaryPath);
       if (baselineTestSummary) {
@@ -349,7 +378,7 @@ function runReport(flags: Record<string, string | boolean>): number {
 
 async function runPromote(flags: Record<string, string | boolean>): Promise<number> {
   const jobId = getStringFlag(flags, 'job');
-  const repoDir = resolve(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '');
+  const repoDir = canonicalizePath(getStringFlag(flags, 'repo') ?? process.env.TARGET_REPO_PATH ?? '');
   const repoSlug = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG ?? 'local/target';
   if (!jobId || !repoDir) {
     throw new Error('Usage: break-it promote --job <jobId> --repo <dir> [--repo-slug owner/name] [--pr-number N]');
@@ -363,7 +392,12 @@ async function runPromote(flags: Record<string, string | boolean>): Promise<numb
       throw new Error(`Unknown job "${jobId}".`);
     }
     const ledger = new HashChainedLedger(join(runsDir, `night-shift-${job.runId}.jsonl`));
-    const sonarCfg = loadSonarConfigFromEnv();
+    const sonarCfg = loadTargetSonarConfigFromEnv({
+      projectKeyOverride: getStringFlag(flags, 'sonar-project'),
+      organizationOverride: getStringFlag(flags, 'sonar-org'),
+      repoSlug,
+      repoDir
+    });
     const sonarClient = sonarCfg ? new SonarCloudClient(sonarCfg) : null;
     const prNumberRaw = getStringFlag(flags, 'pr-number');
     const result = await promoteVerifiedJob({

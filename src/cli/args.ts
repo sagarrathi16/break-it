@@ -36,6 +36,8 @@ const ALLOWED_FLAGS = new Set<string>([
   'dry-run',
   'pr-number',
   'repo-slug',
+  'sonar-project',
+  'sonar-org',
   'help'
 ]);
 
