@@ -286,7 +286,7 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
           writeLog(`Epoch ${epochIndex}: idle_patrol (shift Tirion call cap reached)`);
           return { tirionCalls: 0, outcome: 'idle_patrol', summary: 'Shift Tirion call cap reached.' };
         }
-        const pending = pickDiversePendingJobs(store.listJobs(runId), maxForEpoch);
+        const pending = pickDiversePendingJobs(store.listJobs(runId), maxForEpoch, epochIndex);
 
         if (pending.length === 0) {
           writeLog(`Epoch ${epochIndex}: idle_patrol (no pending actionable jobs)`);

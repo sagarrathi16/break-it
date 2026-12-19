@@ -855,4 +855,281 @@ export function parsePayload(raw: string): unknown {
       store.close();
     }
   });
+
+  it('handles SonarCloud PR indexing delays without burning Attempt 2, fixes catch-header AST false positives, filters cleanup/CLI noise, and rotates packs per epoch', async () => {
+    const { scanUnifiedDiff } = await import('../../src/verifier/anti-cheat-guard.js');
+    const { scanRepository } = await import('../../src/actors/breaker.js');
+    const { buildFixerPrompt } = await import('../../src/runtime/tirion-runner.js');
+
+    // 1. fetchPullRequestGateSnapshot returns NONE without calling project_status when PR is not indexed yet.
+    let statusEndpointCalled = false;
+    const unindexedSonar = new SonarCloudClient(
+      { baseUrl: 'https://sonarcloud.io', organization: 'o', projectKey: 'p' },
+      async (url) => {
+        if (url.includes('project_pull_requests/list')) {
+          return { ok: true, status: 200, json: async () => ({ pullRequests: [] }), text: async () => '' };
+        }
+        if (url.includes('project_status')) {
+          statusEndpointCalled = true;
+          return { ok: false, status: 404, json: async () => ({}), text: async () => 'not found' };
+        }
+        if (url.includes('get_by_project')) {
+          return { ok: true, status: 200, json: async () => ({ qualityGate: { name: 'Sonar way' } }), text: async () => '' };
+        }
+        return { ok: true, status: 200, json: async () => ({ conditions: [{ metric: 'new_coverage', op: 'LT', error: '80' }] }), text: async () => '' };
+      }
+    );
+    const missingSnap = await unindexedSonar.fetchPullRequestGateSnapshot(7);
+    expect(missingSnap.status).toBe('NONE');
+    expect(missingSnap.taskId).toBeNull();
+    expect(statusEndpointCalled).toBe(false);
+
+    // 2. Bailiff retries transient HTTP 404 inside the poll loop and approves once SonarCloud returns OK.
+    const headSha = 'd'.repeat(40);
+    let prListCalls = 0;
+    const flaky404Sonar = new SonarCloudClient(
+      { baseUrl: 'https://sonarcloud.io', organization: 'o', projectKey: 'p' },
+      async (url) => {
+        if (url.includes('project_pull_requests/list')) {
+          prListCalls += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              pullRequests: [{ key: '7', analysisDate: '2026-12-19T00:00:00Z', commit: { sha: headSha }, status: { qualityGateStatus: 'OK' } }]
+            }),
+            text: async () => ''
+          };
+        }
+        if (url.includes('project_status')) {
+          if (prListCalls === 1) {
+            return { ok: false, status: 404, json: async () => ({}), text: async () => 'not indexed yet' };
+          }
+          return { ok: true, status: 200, json: async () => ({ projectStatus: { status: 'OK', conditions: [] } }), text: async () => '' };
+        }
+        if (url.includes('get_by_project')) {
+          return { ok: true, status: 200, json: async () => ({ qualityGate: { name: 'Sonar way' } }), text: async () => '' };
+        }
+        return { ok: true, status: 200, json: async () => ({ conditions: [{ metric: 'new_coverage', op: 'LT', error: '80' }] }), text: async () => '' };
+      }
+    );
+    const dir = makeTempDir('break-it-dec19-');
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'show.ts'), 'export function show() {\n  try {\n    work();\n  } catch (error: unknown) {\n    console.error(error);\n    throw error;\n  }\n}\n', 'utf8');
+    const ledger = new HashChainedLedger(join(dir, 'l.jsonl'));
+    const gateHash = await flaky404Sonar.fetchGateConditionsHash();
+    const baseJob: JobRecord = {
+      jobId: 'j-404',
+      runId: 'r-404',
+      pack: 'silent-failure',
+      filePath: 'src/show.ts',
+      line: 4,
+      symbolName: 'show',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: true,
+      state: 'patched',
+      attempt: 1,
+      maxAttempts: 2,
+      branchName: 'break-it/j-404',
+      baseSha: 'a'.repeat(40),
+      headSha,
+      sessionId: null,
+      claimToken: null,
+      claimExpiresAt: null,
+      proofReceiptId: null,
+      idempotencyKey: null,
+      skipOrRejectReason: null,
+      reproEvidenceJson: null,
+      prUrl: null,
+      updatedAtUtc: new Date().toISOString()
+    };
+    const repro: ReproEvidence = {
+      jobId: 'j-404',
+      pack: 'silent-failure',
+      status: 'proven_bug',
+      reproTestPath: 'test/r.test.ts',
+      reproCommand: 'vitest',
+      faultKind: 'throw',
+      observedOutcome: 'fail',
+      exitCode: 1,
+      durationMs: 5,
+      reason: 'proven'
+    };
+    const headerOnlyDiff = [
+      'diff --git a/src/show.ts b/src/show.ts',
+      '+++ b/src/show.ts',
+      '@@ -4,1 +4,1 @@',
+      '-  } catch (error) {',
+      '+  } catch (error: unknown) {'
+    ].join('\n');
+    const retryVerdict = await runBailiffVerification({
+      worktreePath: dir,
+      repoDir: dir,
+      job: baseJob,
+      repro,
+      baselineTestSummary: { passed: 5, failed: 0, pending: 0, todo: 0, assertions: 5 },
+      baselineGateConditionsHash: gateHash,
+      sonarClient: flaky404Sonar,
+      prNumber: 7,
+      sonarPollAttempts: 3,
+      sonarPollDelayMs: 5,
+      ledger,
+      execRunner: (cmd, args) => {
+        if (cmd === 'git' && args[0] === 'rev-parse') return { status: 0, stdout: `${headSha}\n`, stderr: '' };
+        if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-only') return { status: 0, stdout: 'src/show.ts\n', stderr: '' };
+        return { status: 0, stdout: headerOnlyDiff, stderr: '' };
+      },
+      testRunner: () => ({
+        reproExitCode: 0,
+        reproOutput: 'ok',
+        suiteSummary: { passed: 6, failed: 0, pending: 0, todo: 0, assertions: 6 }
+      })
+    });
+    expect(prListCalls).toBe(2);
+    expect(retryVerdict.approved).toBe(true);
+
+    // 3. scanUnifiedDiff with worktreePath allows catch-header edit over non-empty body, still blocks real empty catch {}.
+    expect(scanUnifiedDiff(headerOnlyDiff, { worktreePath: dir })).toEqual([]);
+    writeFileSync(join(dir, 'src', 'bad.ts'), 'export function bad() {\n  try {\n    work();\n  } catch {}\n}\n', 'utf8');
+    const realEmptyDiff = [
+      'diff --git a/src/bad.ts b/src/bad.ts',
+      '+++ b/src/bad.ts',
+      '@@ -4,1 +4,1 @@',
+      '+  } catch {}'
+    ].join('\n');
+    expect(scanUnifiedDiff(realEmptyDiff, { worktreePath: dir }).map((f) => f.code)).toContain('EMPTY_CATCH');
+
+    // 4. Workflow stops after Attempt 1 (no wasted Attempt 2) when only Gate 6 hit Sonar NONE / 404.
+    const store = new BreakItStore(join(dir, 'wf404.sqlite'));
+    store.createRun({ runId: 'r-wf404', kind: 'manual', baseSha: 'a'.repeat(40), gateConditionsHash: gateHash, vortexStatus: 'unavailable_free_org' });
+    store.upsertJob({
+      jobId: 'j-wf404',
+      runId: 'r-wf404',
+      pack: 'silent-failure',
+      filePath: 'src/show.ts',
+      line: 4,
+      symbolName: 'show',
+      ruleId: 'AST_EMPTY_CATCH',
+      isPublicExport: true,
+      state: 'discovered',
+      baseSha: 'a'.repeat(40)
+    });
+    let fixerRuns = 0;
+    try {
+      const out = await runCrashSafeJobWorkflow({
+        store,
+        ledger,
+        repoDir: dir,
+        stateDir: dir,
+        job: store.getJob('j-wf404')!,
+        ticket: {
+          jobId: 'j-wf404',
+          runId: 'r-wf404',
+          pack: 'silent-failure',
+          filePath: 'src/show.ts',
+          line: 4,
+          symbolName: 'show',
+          ruleId: 'AST_EMPTY_CATCH',
+          severity: 'high',
+          isPublicExport: true,
+          snippet: 'catch {}',
+          attackVector: 'throw',
+          expectedContract: 'throw'
+        },
+        baselineTestSummary: { passed: 5, failed: 0, pending: 0, todo: 0, assertions: 5 },
+        baselineGateConditionsHash: gateHash,
+        sonarClient: unindexedSonar,
+        vortexActive: false,
+        autoDraftPrForSonar: true,
+        sonarPollDelayMs: 5,
+        execRunner: (cmd, args) => {
+          if (cmd === 'git' && args[0] === 'rev-parse') return { status: 0, stdout: `${headSha}\n`, stderr: '' };
+          if (cmd === 'git' && args[0] === 'diff' && args[1] === '--name-only') return { status: 0, stdout: 'src/show.ts\n', stderr: '' };
+          if (cmd === 'git' && args[0] === 'diff') return { status: 0, stdout: '+++ b/src/show.ts\n+throw new Error("fixed");\n', stderr: '' };
+          if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') return { status: 0, stdout: JSON.stringify([{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN' }]), stderr: '' };
+          return { status: 0, stdout: '', stderr: '' };
+        },
+        reproRunner: () => repro,
+        tirionRunner: async () => {
+          fixerRuns += 1;
+          return { exitCode: 0, outcome: 'completed', finalText: 'ok', sessionId: 's', usage: {}, attempts: 1, durationMs: 5, stderrExcerpt: '' };
+        },
+        testRunner: () => ({
+          reproExitCode: 0,
+          reproOutput: 'ok',
+          suiteSummary: { passed: 6, failed: 0, pending: 0, todo: 0, assertions: 6 }
+        })
+      });
+      expect(fixerRuns).toBe(1);
+      expect(out.job.state).toBe('quarantined');
+    } finally {
+      store.close();
+    }
+
+    // 5. Breaker filters rm().catch(() => {}), rmM().catch(() => {}), isSymlink, skip-if-scoring-fails, and register*Command race noise.
+    const noiseRepo = makeTempDir('break-it-noise-');
+    mkdirSync(join(noiseRepo, 'src', 'core'), { recursive: true });
+    writeFileSync(join(noiseRepo, 'package.json'), JSON.stringify({ name: 'noise' }), 'utf8');
+    writeFileSync(
+      join(noiseRepo, 'src', 'core', 'helpers.ts'),
+      `
+export async function isSymlink(p: string): Promise<boolean> {
+  try { return Boolean(p); } catch { return false; }
+}
+export async function cleanupTemp(tmpDir: string, rm: (d: string, o: unknown) => Promise<void>, rmM: (d: string) => Promise<void>) {
+  await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  await rmM(tmpDir).catch(() => {});
+}
+export function showBadge(fn: () => void) {
+  try { fn(); } catch { /* skip if scoring fails */ }
+}
+export function registerShowCommand(program: { action: (fn: () => Promise<void>) => void }) {
+  program.action(async () => { const tokenMap = new Map<string, string>(); tokenMap.set('a', 'b'); });
+}
+`,
+      'utf8'
+    );
+    const noiseTickets = scanRepository(noiseRepo, 'r-noise');
+    expect(noiseTickets.find((t) => t.symbolName === 'isSymlink')?.benignSkipReason).toContain('predicate');
+    const cleanupTickets = noiseTickets.filter((t) => t.symbolName === 'cleanupTemp' && t.ruleId === 'AST_PROMISE_CATCH_NOOP');
+    expect(cleanupTickets.length).toBe(2);
+    expect(cleanupTickets.every((t) => Boolean(t.benignSkipReason))).toBe(true);
+    expect(noiseTickets.find((t) => t.symbolName === 'showBadge')?.benignSkipReason).toBeTruthy();
+    expect(noiseTickets.some((t) => t.symbolName === 'registerShowCommand' && t.pack === 'double-call-race')).toBe(false);
+
+    // 6. pickDiversePendingJobs rotates starting pack per epochIndex and prefers src/core/ over src/cli/commands/.
+    const mkJob = (id: string, pack: JobRecord['pack'], filePath: string): JobRecord => ({
+      ...baseJob,
+      jobId: id,
+      pack,
+      filePath,
+      state: 'discovered',
+      attempt: 0
+    });
+    const allJobs = [
+      mkJob('cli-sil', 'silent-failure', 'src/cli/commands/a.ts'),
+      mkJob('core-sil', 'silent-failure', 'src/core/a.ts'),
+      mkJob('core-part', 'partial-failure-boundary', 'src/core/b.ts'),
+      mkJob('core-race', 'double-call-race', 'src/core/c.ts'),
+      mkJob('core-bad', 'bad-input', 'src/core/d.ts')
+    ];
+    expect(pickDiversePendingJobs(allJobs, 2, 0).map((j) => j.jobId)).toEqual(['core-sil', 'core-part']);
+    expect(pickDiversePendingJobs(allJobs, 2, 2).map((j) => j.jobId)).toEqual(['core-race', 'core-bad']);
+
+    // 7. buildFixerPrompt includes atomic-write cleanup, balanced try/catch, and optional UI badge guidance.
+    const prompt = buildFixerPrompt({
+      jobId: 'j-p',
+      pack: 'partial-failure-boundary',
+      filePath: 'src/core/save.ts',
+      line: 10,
+      symbolName: 'save',
+      attackVector: 'step-2 fail',
+      expectedContract: 'atomic write',
+      snippet: 'writeFile()',
+      reproSummary: 'partial write'
+    });
+    expect(prompt).toContain('cleanupErr');
+    expect(prompt).toContain('matching `try {`');
+    expect(prompt).toContain('optional display/UI badge');
+  });
 });

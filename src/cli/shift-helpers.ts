@@ -8,7 +8,16 @@ const PACK_PRIORITY = [
   'bad-input'
 ] as const;
 
-export function pickDiversePendingJobs(jobs: readonly JobRecord[], limit: number): JobRecord[] {
+function isCoreSourceFile(filePath: string): boolean {
+  const normalized = filePath.replaceAll('\\', '/');
+  return /(?:^|\/)src\/core\//.test(normalized) || !/(?:^|\/)src\/cli\/commands\//.test(normalized);
+}
+
+export function pickDiversePendingJobs(
+  jobs: readonly JobRecord[],
+  limit: number,
+  epochIndex: number = 0
+): JobRecord[] {
   const eligible = jobs
     .filter(
       (j) =>
@@ -19,8 +28,16 @@ export function pickDiversePendingJobs(jobs: readonly JobRecord[], limit: number
         j.state === 'verifying' ||
         j.state === 'rejected'
     )
-    .sort((a, b) => Number(b.isPublicExport) - Number(a.isPublicExport) || a.jobId.localeCompare(b.jobId));
-  const buckets = new Map<string, JobRecord[]>(PACK_PRIORITY.map((p) => [p, []]));
+    .sort(
+      (a, b) =>
+        Number(isCoreSourceFile(b.filePath)) - Number(isCoreSourceFile(a.filePath)) ||
+        Number(b.isPublicExport) - Number(a.isPublicExport) ||
+        a.jobId.localeCompare(b.jobId)
+    );
+  const rotatedPriority = PACK_PRIORITY.map(
+    (_, idx) => PACK_PRIORITY[(idx + Math.max(0, epochIndex)) % PACK_PRIORITY.length]!
+  );
+  const buckets = new Map<string, JobRecord[]>(rotatedPriority.map((p) => [p, []]));
   for (const job of eligible) {
     buckets.get(job.pack)?.push(job);
   }
@@ -28,7 +45,7 @@ export function pickDiversePendingJobs(jobs: readonly JobRecord[], limit: number
   let round = 0;
   while (selected.length < limit && round < eligible.length) {
     let added = false;
-    for (const pack of PACK_PRIORITY) {
+    for (const pack of rotatedPriority) {
       const item = buckets.get(pack)?.[round];
       if (item && selected.length < limit) {
         selected.push(item);

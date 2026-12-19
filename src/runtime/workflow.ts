@@ -357,11 +357,21 @@ export async function runCrashSafeJobWorkflow(options: JobWorkflowOptions): Prom
     }
 
     lastFailureReason = verdict.failureReason ?? verdict.promotionReason;
+    const failedGateNames = verdict.gates.filter((g) => !g.passed).map((g) => g.gate);
+    const onlyFailedSonarGate =
+      failedGateNames.length === 1 && failedGateNames[0] === 'sonar-quality-gate';
+    const isTransientSonarUnavailability =
+      onlyFailedSonarGate &&
+      /(?:HTTP 404|live status is NONE|analysis SHA mismatch|Empty SonarQube Cloud snapshot|fetch failed|ETIMEDOUT|ECONNRESET)/i.test(
+        lastFailureReason
+      ) &&
+      !/live status is ERROR|gate_conditions_changed/i.test(lastFailureReason);
+    const shouldStopRetrying = attemptNumber >= currentJob.maxAttempts || isTransientSonarUnavailability;
     currentJob = options.store.updateJob(currentJob.jobId, {
-      state: attemptNumber >= currentJob.maxAttempts ? 'quarantined' : 'rejected',
+      state: shouldStopRetrying ? 'quarantined' : 'rejected',
       skipOrRejectReason: lastFailureReason
     });
-    if (attemptNumber >= currentJob.maxAttempts) {
+    if (shouldStopRetrying) {
       options.store.saveCheckpoint(currentJob.jobId, 4, 'bailiff-verify', JSON.stringify(verdict));
       break;
     }

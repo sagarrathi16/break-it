@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -166,13 +166,28 @@ function isLiteralExpression(node: ts.Expression): boolean {
   return false;
 }
 
-function scanAstContent(filePath: string, content: string): AntiCheatFinding[] {
+function scanAstContent(
+  filePath: string,
+  content: string,
+  addedLineNumbers?: ReadonlySet<number>
+): AntiCheatFinding[] {
   const findings: AntiCheatFinding[] = [];
   const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const inTest = isTestFile(filePath);
   const inSrc = isSourceFile(filePath);
 
+  const overlapsAddedLine = (node: ts.Node): boolean => {
+    if (!addedLineNumbers) return true;
+    const startLine = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+    const endLine = sf.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
+    for (let ln = startLine; ln <= endLine; ln += 1) {
+      if (addedLineNumbers.has(ln)) return true;
+    }
+    return false;
+  };
+
   const add = (code: string, node: ts.Node, message: string): void => {
+    if (!overlapsAddedLine(node)) return;
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
     findings.push({
       code,
@@ -254,14 +269,20 @@ export function scanAddedDiffContent(filePath: string, addedLines: readonly stri
   return combined;
 }
 
-export function parseAddedLinesByFile(unifiedDiff: string): Map<string, string[]> {
-  const result = new Map<string, string[]>();
+export interface AddedFileDiff {
+  lines: string[];
+  lineNumbers: number[];
+}
+
+export function parseAddedDiffByFile(unifiedDiff: string): Map<string, AddedFileDiff> {
+  const result = new Map<string, AddedFileDiff>();
   let currentFile: string | null = null;
+  let currentNewLine = 0;
   for (const line of unifiedDiff.split(/\r?\n/)) {
     if (line.startsWith('+++ b/')) {
       currentFile = line.slice(6).replaceAll('\\', '/');
       if (!result.has(currentFile)) {
-        result.set(currentFile, []);
+        result.set(currentFile, { lines: [], lineNumbers: [] });
       }
       continue;
     }
@@ -269,21 +290,62 @@ export function parseAddedLinesByFile(unifiedDiff: string): Map<string, string[]
       currentFile = null;
       continue;
     }
-    if (currentFile && line.startsWith('+') && !line.startsWith('+++')) {
-      result.get(currentFile)!.push(line.slice(1));
+    if (line.startsWith('@@ ')) {
+      const hunkMatch = /\+(\d+)(?:,\d+)?/.exec(line);
+      currentNewLine = hunkMatch ? Number.parseInt(hunkMatch[1]!, 10) : 0;
+      continue;
+    }
+    if (!currentFile) continue;
+    if (line.startsWith('+') && !line.startsWith('+++')) {
+      const entry = result.get(currentFile)!;
+      entry.lines.push(line.slice(1));
+      if (currentNewLine > 0) {
+        entry.lineNumbers.push(currentNewLine);
+        currentNewLine += 1;
+      }
+    } else if (!line.startsWith('-') && !line.startsWith('\\') && currentNewLine > 0) {
+      currentNewLine += 1;
     }
   }
   return result;
 }
 
-export function scanUnifiedDiff(unifiedDiff: string): AntiCheatFinding[] {
-  const perFile = parseAddedLinesByFile(unifiedDiff);
+export function parseAddedLinesByFile(unifiedDiff: string): Map<string, string[]> {
+  const parsed = parseAddedDiffByFile(unifiedDiff);
+  const result = new Map<string, string[]>();
+  for (const [filePath, entry] of parsed.entries()) {
+    result.set(filePath, entry.lines);
+  }
+  return result;
+}
+
+export interface ScanUnifiedDiffOptions {
+  worktreePath?: string;
+}
+
+export function scanUnifiedDiff(unifiedDiff: string, options?: ScanUnifiedDiffOptions): AntiCheatFinding[] {
+  const perFile = parseAddedDiffByFile(unifiedDiff);
   const findings: AntiCheatFinding[] = [];
-  for (const [filePath, addedLines] of perFile.entries()) {
+  for (const [filePath, entry] of perFile.entries()) {
     if (!/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(filePath)) {
       continue;
     }
-    findings.push(...scanAddedDiffContent(filePath, addedLines));
+    const fullPath = options?.worktreePath ? join(options.worktreePath, filePath) : null;
+    if (fullPath && entry.lineNumbers.length > 0 && existsSync(fullPath)) {
+      const normalized = filePath.replaceAll('\\', '/');
+      const lineFindings = scanAddedLinesWithRegex(normalized, entry.lines);
+      const astFindings = scanAstContent(normalized, readFileSync(fullPath, 'utf8'), new Set(entry.lineNumbers));
+      const seen = new Set<string>();
+      for (const item of [...lineFindings, ...astFindings]) {
+        const key = `${item.code}:${item.filePath}:${item.excerpt}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          findings.push(item);
+        }
+      }
+    } else {
+      findings.push(...scanAddedDiffContent(filePath, entry.lines));
+    }
   }
   return findings;
 }

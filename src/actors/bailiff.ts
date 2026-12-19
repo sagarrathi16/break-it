@@ -136,7 +136,7 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
 
   // Gate 2: Anti-cheat AST + suppression pragma scanner (strictly outside target worktree).
   const diffText = getUnifiedDiff(options.worktreePath, options.job.baseSha, headSha, options.execRunner);
-  const cheatFindings = scanUnifiedDiff(diffText);
+  const cheatFindings = scanUnifiedDiff(diffText, { worktreePath: options.worktreePath });
   const gate2Passed = cheatFindings.length === 0;
   gates.push({
     gate: 'anti-cheat-ast',
@@ -212,31 +212,43 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
         if (!effectivePrNumber && localGatesPassed && options.onLocalGatesPassed) {
           effectivePrNumber = await options.onLocalGatesPassed({ headSha });
         }
-        const maxPolls = effectivePrNumber ? Math.max(1, options.sonarPollAttempts ?? 9) : 1;
+        const maxPolls = effectivePrNumber ? Math.max(1, options.sonarPollAttempts ?? 12) : 1;
         const pollDelayMs = options.sonarPollDelayMs ?? 20_000;
+        let lastPollError: string | null = null;
         for (let attempt = 1; attempt <= maxPolls; attempt += 1) {
-          sonarSnapshot = effectivePrNumber
-            ? await options.sonarClient.fetchPullRequestGateSnapshot(effectivePrNumber)
-            : await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
-        const matched =
-          sonarSnapshot.headSha.length > 0 &&
-          (sonarSnapshot.headSha === headSha ||
-            sonarSnapshot.headSha.startsWith(headSha) ||
-            headSha.startsWith(sonarSnapshot.headSha));
-        if (matched && sonarSnapshot.status !== 'NONE') {
-          break;
+          try {
+            sonarSnapshot = effectivePrNumber
+              ? await options.sonarClient.fetchPullRequestGateSnapshot(effectivePrNumber)
+              : await options.sonarClient.fetchGateSnapshot(headSha, options.job.branchName ?? undefined);
+            lastPollError = null;
+            const matched =
+              sonarSnapshot.headSha.length > 0 &&
+              (sonarSnapshot.headSha === headSha ||
+                sonarSnapshot.headSha.startsWith(headSha) ||
+                headSha.startsWith(sonarSnapshot.headSha));
+            if (matched && sonarSnapshot.status !== 'NONE') {
+              break;
+            }
+          } catch (pollErr) {
+            const msg = pollErr instanceof Error ? pollErr.message : String(pollErr);
+            if (!/\bHTTP 404\b/i.test(msg)) {
+              throw pollErr;
+            }
+            lastPollError = msg;
+            sonarSnapshot = null;
+          }
+          if (attempt < maxPolls) {
+            await new Promise((r) => setTimeout(r, pollDelayMs));
+          }
         }
-        if (attempt < maxPolls) {
-          await new Promise((r) => setTimeout(r, pollDelayMs));
+        if (!sonarSnapshot) {
+          throw new Error(lastPollError ?? 'Empty SonarQube Cloud snapshot.');
         }
-      }
-      if (!sonarSnapshot) {
-        throw new Error('Empty SonarQube Cloud snapshot.');
-      }
       const shaMatches =
-        sonarSnapshot.headSha === headSha ||
-        sonarSnapshot.headSha.startsWith(headSha) ||
-        headSha.startsWith(sonarSnapshot.headSha);
+        sonarSnapshot.headSha.length > 0 &&
+        (sonarSnapshot.headSha === headSha ||
+          sonarSnapshot.headSha.startsWith(headSha) ||
+          headSha.startsWith(sonarSnapshot.headSha));
       const hashMatches =
         options.baselineGateConditionsHash.length === 0 ||
         sonarSnapshot.gateConditionsHash === options.baselineGateConditionsHash;

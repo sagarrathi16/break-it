@@ -10,9 +10,11 @@ import { getPublicEntrypointFiles } from '../verifier/caller-safety.js';
 import { buildTargetTestEnv, resolveVitestRunner } from '../state/git-reconcile.js';
 import { runTirionHeadless, sanitizeUntrustedPromptText } from '../runtime/tirion-runner.js';
 
-const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup)|best[- ]effort/i;
-const BENIGN_CLEANUP_CALL_RE = /\b(unlink|unlinkSync|rm|rmSync|cancel|close|chmod|chmodSync|destroy)\s*\(/;
+const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup|badge)|best[- ]effort|skip\s+if\s+[\w\s]+\s+fails|ignore\s+[\w\s]*cleanup/i;
+const BENIGN_CLEANUP_CALL_RE = /\b(unlink|unlinkSync|rm|rmM|rmSync|cancel|close|chmod|chmodSync|destroy)\s*\(/;
 const BENIGN_HELPER_PREFIX_RE = /^(?:try|optional|maybe|bestEffort)[A-Z_]/;
+const BENIGN_EXISTENCE_PREDICATE_RE = /^(?:is|has|exists)[A-Z_]/;
+const CLI_WRAPPER_NAME_RE = /^register\w*Command/i;
 
 function makeJobId(pack: AttackPack, filePath: string, line: number, symbol: string): string {
   const hash = createHash('sha256')
@@ -118,7 +120,7 @@ function detectBenignSkip(sf: ts.SourceFile, node: ts.Node): string | undefined 
     return 'Intentional optional fallback/cleanup documented in surrounding comment';
   }
   const prevWindow = fullText.slice(Math.max(0, start - 160), start);
-  if (BENIGN_CLEANUP_CALL_RE.test(prevWindow) && nodeText.length < 140) {
+  if ((BENIGN_CLEANUP_CALL_RE.test(prevWindow) || BENIGN_CLEANUP_CALL_RE.test(nodeText)) && nodeText.length < 180) {
     return 'Best-effort stream/file cleanup catch block';
   }
   return undefined;
@@ -189,11 +191,15 @@ function analyzeSourceFile(
           benign
         );
       } else if (stmts.length === 1 && ts.isReturnStatement(stmts[0]!) && isLiteralDefault(stmts[0]!.expression)) {
+        const retExpr = stmts[0]!.expression;
+        const returnsFalse = retExpr?.kind === ts.SyntaxKind.FalseKeyword;
         const benign =
           detectBenignSkip(sf, node) ??
           (BENIGN_HELPER_PREFIX_RE.test(symbolName)
             ? 'Intentional try*/optional* fallback helper documented in function name'
-            : undefined);
+            : returnsFalse && BENIGN_EXISTENCE_PREDICATE_RE.test(symbolName)
+              ? 'Intentional boolean existence/predicate helper returning false on error'
+              : undefined);
         push(
           'silent-failure',
           node,
@@ -309,14 +315,16 @@ function analyzeSourceFile(
             : ts.isMethodDeclaration(node)
               ? node.name.getText(sf)
               : 'anonymous';
-        push(
-          'double-call-race',
-          node,
-          'AST_CONCURRENT_STATE_RACE',
-          symbolName,
-          'Fire Promise.all([fn(x), fn(x)]) concurrent duplicate calls plus mid-call AbortSignal',
-          'Deduplicate/serialize shared state updates and cleanly propagate AbortError without stale writes'
-        );
+        if (!CLI_WRAPPER_NAME_RE.test(symbolName)) {
+          push(
+            'double-call-race',
+            node,
+            'AST_CONCURRENT_STATE_RACE',
+            symbolName,
+            'Fire Promise.all([fn(x), fn(x)]) concurrent duplicate calls plus mid-call AbortSignal',
+            'Deduplicate/serialize shared state updates and cleanly propagate AbortError without stale writes'
+          );
+        }
       }
     }
 
@@ -548,7 +556,8 @@ export async function synthesizeTargetedReproWithTirion(input: {
   const prompt = [
     `Write ONLY ONE concise TypeScript Vitest test file (no prose, no edits to repo files) that reproduces the suspected ${input.ticket.pack} bug in ${input.ticket.filePath}:${input.ticket.line} (${input.ticket.symbolName}).`,
     `Import the target from "${relImportPrefix}${input.ticket.filePath.replace(/\.ts$/, '.js')}" (never pass dummy URLs unless the function's parameter actually takes a URL!).`,
-    `For filesystem functions (e.g. historyDir, configPath, statePath), create an isolated scratch directory or non-directory path with fs/os.tmpdir() (e.g. make a regular file where a directory is expected to trigger ENOTDIR!) and always clean up in finally {}.`,
+    `For filesystem functions (e.g. historyDir, configPath, statePath), create an isolated scratch directory or non-directory path with fs/os.tmpdir() (e.g. make a regular file where a directory is expected to trigger ENOTDIR!) and always clean up in finally {} with rmSync(dir, { recursive: true, force: true }) (NEVER append .catch(() => {})).`,
+    `Focus ONLY on real data-loss, corruption, silent-failure, race, or bad-input bugs. Skip optional display/UI badge fallbacks and boolean existence predicates (is*/exists*).`,
     `Do NOT call grep, glob, shell, write_file, or workspace scans — everything needed is in the code slice below. Emit ONLY a single \`\`\`ts code block directly in your final answer.`,
     `Attack vector: ${input.ticket.attackVector}`,
     `Expected honest contract: ${input.ticket.expectedContract}`,
