@@ -314,7 +314,7 @@ export async function runBailiffVerification(options: BailiffOptions): Promise<B
             ? `SonarQube analysis SHA mismatch (expected ${headSha.slice(0, 8)}, got ${sonarSnapshot.headSha.slice(0, 8)}).`
             : !hashMatches
               ? 'gate_conditions_changed: SonarQube quality gate definition drifted from baseline hash.'
-              : `sonar_gate_failed: live status is ${sonarSnapshot.status}.`
+              : `sonar_gate_failed: live status is ${sonarSnapshot.status}${sonarSnapshot.coveragePct !== null ? ` (new_coverage=${sonarSnapshot.coveragePct}%, Sonar way requires >=80%)` : ''}${sonarSnapshot.newIssuesCount !== null ? ` (new_violations=${sonarSnapshot.newIssuesCount})` : ''}.`
       });
       } catch (error) {
         gates.push({

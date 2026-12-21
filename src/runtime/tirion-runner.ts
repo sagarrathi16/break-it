@@ -99,6 +99,7 @@ export function buildFixerPrompt(input: {
     'Strict non-negotiable rules:',
     '- Inspect callers and existing tests of the target function before editing so you fix the bug without breaking valid callers.',
     '- Fix the real source code and minimal affected callers, plus keep/update existing unit tests so zero pre-existing passing tests regress.',
+    '- Keep new/modified lines minimal and add focused unit test cases covering every new branch/error path you introduce so SonarQube Cloud `Sonar way` passes `new_coverage >= 80%`.',
     '- NEVER edit protected config files (sonar-project.properties, .github/workflows/**, package.json, lockfiles, vitest.config.*, tsconfig*.json, eslint configs, .gitattributes).',
     '- NEVER add .skip, .only, .todo, skipIf, NOSONAR, eslint-disable, @ts-ignore, @ts-expect-error, c8/v8 ignore, or process.env.CI/VITEST branches.',
     '- NEVER silence errors with empty catch {}, literal default returns, noop .catch(), or ignored Promise.allSettled rejections.',
