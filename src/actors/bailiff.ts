@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type {
   BailiffGateResult,
   BailiffVerdict,
@@ -83,11 +83,63 @@ function runVitestCommand(mainRepoDir: string, worktreePath: string, vitestArgs:
   });
 }
 
+export function resolveBuildScriptForWorktree(mainRepoDir: string, worktreePath: string): string | null {
+  if (!existsSync(join(mainRepoDir, 'dist'))) {
+    return null;
+  }
+  const pkgPath = join(worktreePath, 'package.json');
+  if (!existsSync(pkgPath)) {
+    return null;
+  }
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, string> };
+    if (typeof pkg.scripts?.['build:server'] === 'string') return 'build:server';
+    if (typeof pkg.scripts?.build === 'string') return 'build';
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function ensureWorktreeBuildForTests(
+  mainRepoDir: string,
+  worktreePath: string
+): { ok: boolean; script: string | null; output: string } {
+  const script = resolveBuildScriptForWorktree(mainRepoDir, worktreePath);
+  if (!script) {
+    return { ok: true, script: null, output: '' };
+  }
+  const npmCli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  const cmd = existsSync(npmCli) ? process.execPath : 'npm';
+  const args = existsSync(npmCli) ? [npmCli, 'run', script] : ['run', script];
+  const res = spawnSync(cmd, args, {
+    cwd: worktreePath,
+    env: buildTargetTestEnv(),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 120_000
+  });
+  return {
+    ok: res.status === 0,
+    script,
+    output: `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim()
+  };
+}
+
 function defaultTestRunner(mainRepoDir: string, worktreePath: string, reproTestPath: string): {
   reproExitCode: number;
   reproOutput: string;
   suiteSummary: TestSummary;
 } {
+  const buildCheck = ensureWorktreeBuildForTests(mainRepoDir, worktreePath);
+  if (!buildCheck.ok) {
+    return {
+      reproExitCode: 1,
+      reproOutput: `Worktree build failed (npm run ${buildCheck.script}): ${extractVitestFailureExcerpt(buildCheck.output, 700)}`,
+      suiteSummary: { passed: 0, failed: 1, pending: 0, todo: 0, assertions: 0 }
+    };
+  }
   const reproRes = runVitestCommand(mainRepoDir, worktreePath, ['--allowOnly=false', reproTestPath], 60_000);
   const jsonOut = join(worktreePath, '.break-it-vitest-summary.json');
   const suiteRes = runVitestCommand(

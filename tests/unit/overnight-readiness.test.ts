@@ -1132,4 +1132,71 @@ export function registerShowCommand(program: { action: (fn: () => Promise<void>)
     expect(prompt).toContain('matching `try {`');
     expect(prompt).toContain('optional display/UI badge');
   });
+
+  it('rejects TS/ESLint suppressions in synthesized repros and resolves/runs worktree build scripts before Bailiff Vitest', async () => {
+    const { resolveBuildScriptForWorktree, ensureWorktreeBuildForTests } = await import('../../src/actors/bailiff.js');
+    const dir = makeTempDir('break-it-build-guard-');
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'a.ts'), 'export function parse(x: string) { return x; }\n', 'utf8');
+
+    for (const badComment of ['@ts-expect-error bad input', '@ts-ignore', '@ts-nocheck', 'eslint-disable-next-line']) {
+      const rejected = await synthesizeTargetedReproWithTirion({
+        worktreePath: dir,
+        stateDir: dir,
+        ticket: {
+          jobId: 'j-supp',
+          runId: 'r1',
+          pack: 'bad-input',
+          filePath: 'src/a.ts',
+          line: 1,
+          symbolName: 'parse',
+          ruleId: 'AST_PUBLIC_PARSER_EDGE',
+          severity: 'medium',
+          isPublicExport: true,
+          snippet: 'parse',
+          attackVector: 'null',
+          expectedContract: 'throw'
+        },
+        vortexActive: false,
+        tirionRunner: async () => ({
+          exitCode: 0,
+          outcome: 'completed',
+          finalText: `\`\`\`ts\nimport { it, expect } from 'vitest';\n// ${badComment}\nit('x', () => { expect(1).toBe(2); });\n\`\`\``,
+          sessionId: 's',
+          usage: {},
+          attempts: 1,
+          durationMs: 5,
+          stderrExcerpt: ''
+        })
+      });
+      expect(rejected.source).toBeNull();
+    }
+
+    // No dist/ in mainRepoDir -> skip build cleanly.
+    expect(resolveBuildScriptForWorktree(dir, dir)).toBeNull();
+    expect(ensureWorktreeBuildForTests(dir, dir)).toEqual({ ok: true, script: null, output: '' });
+
+    // dist/ exists in mainRepoDir and worktree has build:server -> prefer build:server over build.
+    mkdirSync(join(dir, 'dist'), { recursive: true });
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: 'mini', scripts: { 'build:server': 'node -e "process.exit(0)"', build: 'node -e "process.exit(1)"' } }),
+      'utf8'
+    );
+    expect(resolveBuildScriptForWorktree(dir, dir)).toBe('build:server');
+    const okRes = ensureWorktreeBuildForTests(dir, dir);
+    expect(okRes.ok).toBe(true);
+    expect(okRes.script).toBe('build:server');
+
+    // Only build script present and failing -> reports ok: false cleanly.
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: 'mini', scripts: { build: 'node -e "process.exit(1)"' } }),
+      'utf8'
+    );
+    expect(resolveBuildScriptForWorktree(dir, dir)).toBe('build');
+    const failRes = ensureWorktreeBuildForTests(dir, dir);
+    expect(failRes.ok).toBe(false);
+    expect(failRes.script).toBe('build');
+  });
 });

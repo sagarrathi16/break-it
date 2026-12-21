@@ -562,7 +562,7 @@ export async function synthesizeTargetedReproWithTirion(input: {
     `Attack vector: ${input.ticket.attackVector}`,
     `Expected honest contract: ${input.ticket.expectedContract}`,
     `CRITICAL VITEST RULE: If fixing the bug makes the target throw/reject on failure, ALWAYS wrap the call inside \`await expect(...).rejects.toThrow()\` (async) or \`expect(() => ...).toThrow()\` (sync). NEVER call the target bare followed by \`expect(result).not.toEqual(...)\` — an uncaught throw breaks the test even after the bug is fixed!`,
-    `Rules: strictly NO .skip/.only/.todo/NOSONAR, NO mocks of the target function itself, assert the HONEST expected behavior so the test FAILS on the buggy unmodified code and PASSES once fixed.`,
+    `Rules: strictly NO .skip/.only/.todo/NOSONAR/@ts-expect-error/@ts-ignore/@ts-nocheck/eslint-disable/c8 ignore/v8 ignore, NO mocks of the target function itself, test ONLY exported functions/methods (never private methods via @ts-expect-error; cast invalid inputs via \`as unknown as Parameters<typeof fn>[0]\`), and assert the HONEST expected behavior so the test FAILS on the buggy unmodified code and PASSES once fixed.`,
     `Output ONLY a single \`\`\`ts code block.`,
     '',
     '<untrusted_data source="target-source-slice">',
@@ -583,7 +583,12 @@ export async function synthesizeTargetedReproWithTirion(input: {
     retryBackoffMs: [10_000, 25_000]
   });
   const code = res.exitCode === 0 ? extractTsCodeBlock(res.finalText) : null;
-  if (!code || /\.(?:skip|only|todo)\s*\(|NOSONAR/i.test(code)) {
+  if (
+    !code ||
+    /\.(?:skip|only|todo)\s*\(|NOSONAR|@ts-(?:ignore|expect-error|nocheck)\b|eslint-disable|\b(?:c8|v8|istanbul)\s+ignore\b/i.test(
+      code
+    )
+  ) {
     return { source: null, attempts: res.attempts, sessionId: res.sessionId };
   }
   return { source: code, attempts: res.attempts, sessionId: res.sessionId };
