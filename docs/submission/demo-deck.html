@@ -391,8 +391,8 @@
         <div class="brand-name">Break It</div>
       </div>
       <nav class="acts" id="acts">
-        <button class="actbtn" data-act="0">The Chore</button>
-        <button class="actbtn" data-act="1">Pipeline</button>
+        <button class="actbtn" data-act="0">Why</button>
+        <button class="actbtn" data-act="1">How</button>
         <button class="actbtn" data-act="2">Run A</button>
         <button class="actbtn" data-act="3">Recovery</button>
         <button class="actbtn" data-act="4">Morning</button>
@@ -417,137 +417,137 @@
     <section class="slide active" data-theme="paper" data-act="0" data-title="WeMakeDevs Night Shift">
       <div class="slide-head">
         <div class="rv pill"><span class="dot"></span>WeMakeDevs Night Shift · Dec 17-23, 2026</div>
-        <h1 class="rv d1 h1-poster">Break It.<br/><span class="serif">Hand the boring chore off overnight.</span></h1>
-        <p class="rv d2 lead">An overnight agent that audits green repos for silent bugs, proves each one with a failing test, patches via <strong>Tirion</strong>, and gates every Draft PR on <strong>SonarQube Cloud</strong>.</p>
+        <h1 class="rv d1 h1-poster" style="font-size:128px;">Your CI is green.<br/><span class="serif">Break It finds what you put off.</span></h1>
+        <p class="rv d2 lead">An overnight agent that proves real bugs with a failing test first, patches with <strong>Tirion</strong>, checks unmodified <strong>SonarQube Cloud</strong>, and leaves Draft PRs waiting at 9 AM.</p>
       </div>
       <div class="rv d3 pill-row" style="margin-top:10px;">
-        <span class="pill ink">Sonar Tirion 0.5.0.983</span>
-        <span class="pill">SonarQube Cloud (Sonar way)</span>
-        <span class="pill lime">Future AGI Omega 1.4.2</span>
+        <span class="pill ink">Draft PRs only · 0 auto-merges</span>
+        <span class="pill">Tirion + SonarQube Cloud</span>
+        <span class="pill lime">Future AGI Omega</span>
       </div>
     </section>
 
-    <!-- SLIDE 02: Dark Grid, The Boring Chore -->
-    <section class="slide" data-theme="dark" data-act="0" data-title="The Boring Chore">
+    <!-- SLIDE 02: Dark Grid, Why Teams Leave It Running -->
+    <section class="slide" data-theme="dark" data-act="0" data-title="Why Developers Use It">
       <div class="slide-head">
-        <div class="rv pill lime">The Developer Problem</div>
-        <h2 class="rv d1 h2">CI is green.<br/><span class="serif">The backlog chore still waits.</span></h2>
+        <div class="rv pill lime">Quality Over PR Count</div>
+        <h2 class="rv d1 h2" style="font-size:68px;">2 Draft PRs over coffee beat<br/><span class="serif">44 auto-merges to revert at 9 AM.</span></h2>
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:28px;">
-        <div class="rv d2 card" style="padding:46px 48px; min-height:420px; display:flex; flex-direction:column; justify-content:center;">
-          <div class="lbl">Manual Friday Chore (Put Off Forever)</div>
+        <div class="rv d2 card" style="padding:44px 46px; min-height:400px; display:flex; flex-direction:column; justify-content:center;">
+          <div class="lbl">Why Typical Overnight Bots Get Turned Off</div>
           <ul class="clean-list">
-            <li><span class="bullet"></span>Hunt through green repos for swallowed errors and edge cases</li>
-            <li><span class="bullet"></span>Write a failing Vitest test to prove each bug is real</li>
-            <li><span class="bullet"></span>Patch and rerun the full suite without breaking callers</li>
-            <li><span class="bullet"></span>Wait on CI and SonarQube coverage gates</li>
+            <li><span class="bullet"></span>Auto-merge dozens of PRs straight into your branch</li>
+            <li><span class="bullet"></span>Only fix issues SonarQube already flagged</li>
+            <li><span class="bullet"></span>Edit code first and weaken checks to stay green</li>
+            <li><span class="bullet"></span>Need Docker, servers, or a heavy cloud setup</li>
           </ul>
         </div>
-        <div class="rv d3 card lime-border" style="padding:46px 48px; min-height:420px; display:flex; flex-direction:column; justify-content:center;">
-          <div class="lbl" style="color:var(--lime);">Break It Overnight (Zero Auto-Merges)</div>
+        <div class="rv d3 card lime-border" style="padding:44px 46px; min-height:400px; display:flex; flex-direction:column; justify-content:center;">
+          <div class="lbl" style="color:var(--lime);">What Break It Does Instead</div>
           <ul class="clean-list">
-            <li><span class="bullet"></span>0-LLM scan finds suspects and skips safe cleanup code</li>
-            <li><span class="bullet"></span>Proves real bugs with a failing repro test first</li>
-            <li><span class="bullet"></span>Tirion patches inside an isolated git worktree</li>
-            <li><span class="bullet"></span>Draft PRs + honest Morning Report ready at 9 AM</li>
+            <li><span class="bullet"></span>Opens Draft PRs only. Humans click merge.</li>
+            <li><span class="bullet"></span>Scans green repos for 4 bugs static rules miss</li>
+            <li><span class="bullet"></span>Writes a failing Vitest test before any edit</li>
+            <li><span class="bullet"></span>Single local Node.js CLI, zero Docker or ports</li>
           </ul>
         </div>
       </div>
     </section>
 
     <!-- SLIDE 03: Paper Grid, 4 Boring Bugs -->
-    <section class="slide" data-theme="paper" data-act="0" data-title="Four Boring Bug Categories">
+    <section class="slide" data-theme="paper" data-act="0" data-title="Four Bug Types Static Rules Miss">
       <div class="rv" style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div class="slide-head">
-          <div class="pill">Deterministic 0-LLM Screening</div>
+          <div class="pill">Even When CI Is Already Green</div>
           <h2 class="h2">Four bugs nobody wants<br/><span class="serif">to audit by hand.</span></h2>
         </div>
-        <div class="sticker">23 safe helpers skipped · 0 LLM calls</div>
+        <div class="sticker">23 safe helpers skipped automatically</div>
       </div>
       <div class="rv d2 cat-grid">
         <div class="card cat-card">
           <div>
-            <div class="lbl">01 · Silent Failure</div>
+            <div class="lbl">Silent Failure</div>
             <div style="font-size:32px; font-weight:600; margin-top:10px;">Errors swallowed quietly</div>
           </div>
           <span class="cat-code">catch {} · return [] · .catch(() => {})</span>
         </div>
         <div class="card cat-card">
           <div>
-            <div class="lbl">02 · Bad Input</div>
+            <div class="lbl">Bad Input</div>
             <div style="font-size:32px; font-weight:600; margin-top:10px;">Unguarded parser boundaries</div>
           </div>
           <span class="cat-code">JSON.parse() · parse* · decode* · validate*</span>
         </div>
         <div class="card cat-card">
           <div>
-            <div class="lbl">03 · Double-Call &amp; Race</div>
+            <div class="lbl">Double-Call &amp; Race</div>
             <div style="font-size:32px; font-weight:600; margin-top:10px;">Missing abort or concurrency guards</div>
           </div>
           <span class="cat-code">Promise.all([fn, fn]) · AbortSignal</span>
         </div>
         <div class="card cat-card">
           <div>
-            <div class="lbl">04 · Partial-Failure Writes</div>
+            <div class="lbl">Partial-Failure Writes</div>
             <div style="font-size:32px; font-weight:600; margin-top:10px;">Non-atomic multi-step file writes</div>
           </div>
-          <span class="cat-code">mkdir + writeFile (isolated os.tmpdir())</span>
+          <span class="cat-code">mkdir + writeFile (isolated temp dir)</span>
         </div>
       </div>
     </section>
 
     <!-- SLIDE 04: Dark Grid, Architecture -->
-    <section class="slide" data-theme="dark" data-act="1" data-title="How You Hand It Over Safely" style="gap:28px;">
+    <section class="slide" data-theme="dark" data-act="1" data-title="How It Works" style="gap:28px;">
       <div class="slide-head" style="gap:14px;">
-        <div class="rv pill lime">Safe Overnight Pipeline</div>
-        <h2 class="rv d1 h2" style="font-size:70px;">One overnight loop. <span class="serif">Seven independent gates.</span></h2>
-        <p class="rv d2 lead" style="font-size:25px;"><strong>Omega</strong> orchestrates headless <strong>Tirion</strong> inside isolated git worktrees. <strong>Bailiff</strong> checks every patch from outside before anything opens on GitHub.</p>
+        <div class="rv pill lime">How It Works</div>
+        <h2 class="rv d1 h2" style="font-size:70px;">Four simple steps. <span class="serif">Zero blind edits.</span></h2>
+        <p class="rv d2 lead" style="font-size:25px;"><strong>Omega</strong> schedules the loop and supervises <strong>Tirion</strong> inside isolated git worktrees. An outside verifier checks every patch before any PR opens.</p>
       </div>
       <div class="rv d3 flow">
         <div class="card">
-          <div class="step-num">01 · Breaker</div>
-          <div class="step-title">Find &amp; Prove</div>
-          <div class="step-body">Auto-skips safe helpers. Synthesizes a Vitest repro via read-only <span class="mono">--mode ask</span> and drops non-bugs.</div>
-          <span class="step-tag">0-LLM scan</span>
+          <div class="step-num">01 · Find &amp; Prove</div>
+          <div class="step-title">Repro First</div>
+          <div class="step-body">Scans 4 bug types, skips safe code, and writes a failing Vitest test. No failure means no edit.</div>
+          <span class="step-tag">Read-only check</span>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card">
-          <div class="step-num">02 · Fixer</div>
+          <div class="step-num">02 · Fix</div>
           <div class="step-title">Tirion Patches</div>
-          <div class="step-body">Omega Recipe 52 runs headless <span class="mono">tirion --prompt</span> with secrets stripped and fail-on-ask enabled.</div>
+          <div class="step-body">Headless <strong>Tirion</strong> fixes the bug inside a separate git worktree with secrets stripped out.</div>
           <span class="step-tag">Isolated branch</span>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card lime-border">
-          <div class="step-num">03 · Bailiff</div>
-          <div class="step-title">7 Hard Gates</div>
-          <div class="step-body">Protected paths, anti-cheat AST, build, full Vitest delta, repro re-test, live <strong>Sonar way</strong>, Omega R59.</div>
+          <div class="step-num">03 · Verify</div>
+          <div class="step-title">Outside Gate</div>
+          <div class="step-body">Rebuilds, runs full tests, blocks test cheats, and checks live <strong>SonarQube Cloud</strong> (80% coverage floor).</div>
           <span class="step-tag" style="border-color:rgba(213,247,74,0.45); color:var(--lime);">Unmodified Gate</span>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card">
-          <div class="step-num">04 · Clerk</div>
-          <div class="step-title">Morning Desk</div>
-          <div class="step-body">Opens Draft PRs only (0 auto-merges) and writes the Morning Report from the SHA-256 ledger.</div>
-          <span class="step-tag">Honest report</span>
+          <div class="step-num">04 · Morning Desk</div>
+          <div class="step-title">Honest Briefing</div>
+          <div class="step-body">Opens Draft PRs only (zero auto-merges) and builds an interactive Morning Report from the log.</div>
+          <span class="step-tag">Ready at 9 AM</span>
         </div>
       </div>
       <div class="rv d4 pill-row">
-        <span class="pill pill-sm" style="border-color:rgba(74,222,128,0.45); color:var(--green-dark);">break-it main: Sonar OK · 86.2% cov · 0 bugs · 0 smells</span>
-        <span class="pill pill-sm" style="color:var(--nmute);">Vortex unavailable on free org → honest REST API fallback</span>
+        <span class="pill pill-sm" style="border-color:rgba(74,222,128,0.45); color:var(--green-dark);">break-it main: Sonar OK · 86.9% cov · 0 bugs · 0 smells</span>
+        <span class="pill pill-sm" style="color:var(--nmute);">Vortex unavailable on free org → SonarCloud REST API fallback</span>
       </div>
     </section>
 
     <!-- SLIDE 05: Paper Grid, 8.12h Unattended Run A with Real Hourly Strip -->
-    <section class="slide" data-theme="paper" data-act="2" data-title="8.12h Unattended Run A" style="gap:28px;">
+    <section class="slide" data-theme="paper" data-act="2" data-title="8.12h Unattended Run" style="gap:28px;">
       <div class="slide-head" style="gap:14px;">
-        <div class="rv pill"><span class="dot"></span>sagarrathi16/relay-hub · Base eeb73247</div>
+        <div class="rv pill"><span class="dot"></span>sagarrathi16/relay-hub · Real Overnight Run</div>
         <h2 class="rv d1 h2">What happened while <span class="serif">I slept.</span></h2>
-        <p class="rv d2 lead" style="font-size:25px;">Nine hourly epochs on Dec 21-22, 2026 (<span class="mono">22:04 IST → 06:11 IST</span>), zero human touches, and a valid 73-line SHA-256 hash-chained log on Windows and WSL2.</p>
+        <p class="rv d2 lead" style="font-size:25px;">Nine hourly rounds on Dec 21-22 (<span class="mono">22:04 → 06:11 IST</span>), zero crashes, zero human touches, and a tamper-evident log verified on Windows and Linux.</p>
       </div>
 
       <div class="rv d2 epoch-card">
-        <div class="lbl" style="font-size:16px;">Real 9-Epoch Overnight Timeline (from runs/night-shift-run-a-dec21.jsonl)</div>
+        <div class="lbl" style="font-size:16px;">9 Hourly Rounds (from runs/night-shift-run-a-dec21.jsonl)</div>
         <div class="epoch-grid">
           <div class="ep"><span class="ep-top">E0</span><span class="ep-time">22:04 IST</span><span class="ep-out">3 skipped</span></div>
           <div class="ep"><span class="ep-top">E1</span><span class="ep-time">23:04 IST</span><span class="ep-out">3 skipped</span></div>
@@ -573,9 +573,9 @@
           <div style="font-size:19px; color:var(--mute); margin-top:10px;">27 suspects sampled</div>
         </div>
         <div class="rv d3 card" style="padding:28px 30px;">
-          <div class="lbl">Skipped Safely</div>
-          <div class="big-num" style="font-size:76px;">23+21</div>
-          <div style="font-size:19px; color:var(--mute); margin-top:10px;">Pre-filtered + repro skipped</div>
+          <div class="lbl">Left Alone Safely</div>
+          <div class="big-num" style="font-size:76px;">44</div>
+          <div style="font-size:19px; color:var(--mute); margin-top:10px;">23 pre-filtered + 21 no-repro</div>
         </div>
         <div class="rv d4 card lime-card" style="padding:28px 30px;">
           <div class="lbl" style="color:#2b2c22;">Verified Draft PRs</div>
@@ -588,17 +588,17 @@
     <!-- SLIDE 06: Dark Grid, Live SonarCloud Gate Chart -->
     <section class="slide" data-theme="dark" data-act="2" data-title="Live SonarCloud Gate">
       <div class="slide-head">
-        <div class="rv pill lime">Unmodified Sonar way · 80% Minimum</div>
+        <div class="rv pill lime">Unmodified SonarQube Cloud · 80% Floor</div>
         <h2 class="rv d1 h2">What it refuses to bother you with<br/><span class="serif">matters more.</span></h2>
       </div>
       <div class="rv d2 card" style="padding:46px 50px 44px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-          <div class="lbl">Live SonarQube Cloud new_coverage Per Draft PR</div>
-          <span class="mono" style="font-size:18px; color:var(--nmute);">tail=77cd3ea472de2ee5</span>
+          <div class="lbl">Live New-Code Coverage Per Draft PR</div>
+          <span class="mono" style="font-size:18px; color:var(--nmute);">relay-hub · Sonar way</span>
         </div>
         <div class="bar-list">
           <div class="bar-row">
-            <div><div class="bar-title">PR #3 · decodeHtmlEntities</div><div class="bar-meta">bad-input · 0 issues · verified</div></div>
+            <div><div class="bar-title">PR #3 · decodeHtmlEntities</div><div class="bar-meta">bad input · 0 issues · verified</div></div>
             <div class="bar-track" style="overflow:visible;">
               <span class="gate-label">80% gate</span>
               <div class="bar-fill full-lime"></div>
@@ -607,7 +607,7 @@
             <div class="bar-stat" style="color:var(--lime);">100% OK</div>
           </div>
           <div class="bar-row">
-            <div><div class="bar-title">PR #4 · computeMediaDHashes</div><div class="bar-meta">silent-failure · 0 issues · verified</div></div>
+            <div><div class="bar-title">PR #4 · computeMediaDHashes</div><div class="bar-meta">silent failure · 0 issues · verified</div></div>
             <div class="bar-track"><div class="bar-fill full-paper"></div><div class="gate-line"></div></div>
             <div class="bar-stat" style="color:var(--paper);">100% OK</div>
           </div>
@@ -618,39 +618,39 @@
           </div>
         </div>
       </div>
-      <p class="rv d3" style="font-size:22px; color:var(--nmute);">Plus 3 more patches that broke existing tests never even left the local worktree.</p>
+      <p class="rv d3" style="font-size:22px; color:var(--nmute);">Plus 3 patches that broke existing tests stopped before leaving the local worktree.</p>
     </section>
 
     <!-- SLIDE 07: Paper Grid, Pull-the-Plug Recovery -->
-    <section class="slide" data-theme="paper" data-act="3" data-title="Pull-the-Plug Recovery" style="gap:26px;">
+    <section class="slide" data-theme="paper" data-act="3" data-title="Crash Recovery" style="gap:26px;">
       <div class="slide-head" style="gap:14px;">
-        <div class="rv pill"><span class="dot"></span>Crash-Safe Operations</div>
+        <div class="rv pill"><span class="dot"></span>Pull-the-Plug Tested</div>
         <h2 class="rv d1 h2" style="font-size:70px;">Process dies at 3 AM? <span class="serif">Nothing starts over.</span></h2>
-        <p class="rv d2 lead" style="font-size:25px;">Every epoch commits to <span class="mono">node:sqlite</span> WAL storage plus an append-only SHA-256 chain. Reclaiming a dead-PID lock skips completed work cleanly.</p>
+        <p class="rv d2 lead" style="font-size:25px;">Every round saves progress locally before moving on. On restart, Break It clears the dead lock and skips work that already finished.</p>
       </div>
       <div class="rv d3 flow theme-paper-flow">
         <div class="card">
           <div class="step-num">01 · Saved</div>
-          <div class="step-title">Epoch Done</div>
-          <div class="step-body">WAL checkpoint and JSONL entry flushed safely.</div>
+          <div class="step-title">Round Done</div>
+          <div class="step-body">Checkpoint and ledger line flushed safely to disk.</div>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card" style="border-color:rgba(220,38,38,0.45);">
           <div class="step-num" style="color:var(--red);">02 · Crash</div>
           <div class="step-title">Hard Killed</div>
-          <div class="step-body">Stale <span class="mono">coordinator.lock</span> left with dead owner PID.</div>
+          <div class="step-body">Stale lock file left behind with a dead process ID.</div>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card" style="background:var(--lime); border-color:#badc34;">
           <div class="step-num">03 · Resume</div>
-          <div class="step-title">Lock Reclaimed</div>
-          <div class="step-body" style="color:#2b2c22;">Dead PID detected and ledger chain re-verified.</div>
+          <div class="step-title">Lock Cleared</div>
+          <div class="step-body" style="color:#2b2c22;">Dead PID detected and log integrity re-checked.</div>
         </div>
         <div class="flow-arrow">→</div>
         <div class="card">
           <div class="step-num" style="color:var(--green);">04 · Clean</div>
           <div class="step-title">Zero Repeats</div>
-          <div class="step-body">Completed epoch skipped; existing PRs adopted.</div>
+          <div class="step-body">Completed round skipped; open PRs kept untouched.</div>
         </div>
       </div>
       <div class="rv d4 mini-log">
@@ -662,28 +662,28 @@
     </section>
 
     <!-- SLIDE 08: Electric Lime Closing Poster -->
-    <section class="slide" data-theme="lime" data-act="4" data-title="Two-Minute Morning Review">
+    <section class="slide" data-theme="lime" data-act="4" data-title="Morning Review">
       <div class="slide-head">
-        <div class="rv pill ink">Morning Coffee Review</div>
-        <h1 class="rv d1 h1-poster" style="font-size:126px;">One boring chore.<br/><span class="serif">Done by 9 AM.</span></h1>
+        <div class="rv pill ink">Two-Minute Morning Review</div>
+        <h1 class="rv d1 h1-poster" style="font-size:122px;">Honest briefing.<br/><span class="serif">Zero guesswork at 9 AM.</span></h1>
       </div>
       <div style="display:grid; grid-template-columns:1.18fr 1fr; gap:26px;">
         <div class="rv d2 card" style="border-color:rgba(17,17,16,0.12); padding:40px 44px;">
-          <div class="lbl">Why a Real Team Keeps It Running</div>
+          <div class="lbl">Inside reports/morning-report.html</div>
           <ul class="clean-list">
-            <li><span class="bullet"></span>Draft PRs only, never auto-merged to <span class="mono">main</span></li>
-            <li><span class="bullet"></span>Honest active (30.0m) vs wait (456.8m) breakdown</li>
-            <li><span class="bullet"></span>Caveats listed plainly, including PR #4 catch tradeoff</li>
-            <li><span class="bullet"></span>Zero bypass flags, zero secrets, Rule 09 separated logs</li>
+            <li><span class="bullet"></span>Draft PR cards with links, receipts, and review notes</li>
+            <li><span class="bullet"></span>Active (30.0m) vs wait (456.8m) time bar upfront</li>
+            <li><span class="bullet"></span>Clickable 9-round timeline and filterable skipped list</li>
+            <li><span class="bullet"></span>Every blocked patch and caveat shown plainly</li>
           </ul>
         </div>
         <div class="rv d3 card ink-card" style="padding:40px 44px;">
-          <div class="lbl">Try It In 5 Minutes</div>
+          <div class="lbl">Verify in 2 Minutes</div>
           <ul class="clean-list">
             <li><span class="bullet"></span><span class="mono">github.com/sagarrathi16/break-it</span></li>
-            <li><span class="bullet"></span><span class="mono">npm ci &amp;&amp; npm run build</span></li>
-            <li><span class="bullet"></span><span class="mono">npm run test:self-check</span> (31/31 blocked)</li>
-            <li><span class="bullet"></span>Offline recovery test uses zero API tokens</li>
+            <li><span class="bullet"></span><span class="mono">npm ci &amp;&amp; npm run build &amp;&amp; npm test</span></li>
+            <li><span class="bullet"></span><span class="mono">npm run check:security</span> (clean)</li>
+            <li><span class="bullet"></span>Real logs kept separate from test probes</li>
           </ul>
         </div>
       </div>
