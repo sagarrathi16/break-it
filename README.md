@@ -23,7 +23,7 @@ flowchart LR
   C --> D["4. Morning Desk (Draft PRs Only + Honest Nightly Judge Roast)"]
 ```
 
-**[Live SonarCloud (`break-it`)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it)** · **[Target Fork SonarCloud (`relay-hub`)](https://sonarcloud.io/dashboard?id=sagarrathi16_relay-hub)** · **[Run A Ledger (`8.12h`)](./runs/night-shift-run-a-dec21.jsonl)** · **[Morning Report (`MD`)](./reports/morning-report.md)** · **[Morning Report (`HTML`)](./reports/morning-report.html)** · **[Submission Pack & Video Script](./docs/submission/SUBMISSION-PACK.md)** · **[Architecture](./docs/engineering/architecture.md)**
+**[Live SonarCloud (`break-it`)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it)** · **[Target Fork SonarCloud (`relay-hub`)](https://sonarcloud.io/dashboard?id=sagarrathi16_relay-hub)** · **[Run A Ledger (`8.12h`)](./runs/night-shift-run-a-dec21.jsonl)** · **[Morning Report (`MD`)](./reports/morning-report.md)** · **[Morning Report (`HTML`)](./reports/morning-report.html)** · **[Architecture](./docs/engineering/architecture.md)**
 
 Built for **WeMakeDevs Night Shift** (`Dec 17–23, 2026`) using **Tirion + SonarQube Cloud** (Sonar) and **Omega** (`@future-agi/*`, Future AGI).
 
@@ -68,16 +68,16 @@ TrajectDB regression eval exports: [`brk-bad-0df2d355.eval.json`](./artifacts/tr
 - **Tirion (`0.5.0.983`):** Runs inside the Windows MXC sandbox, using read-only `--mode ask` to synthesize focused Vitest repros for each suspect and `--access workspace` to patch isolated `break-it/<jobId>-<baseSha8>` git worktrees.
 - **SonarQube Cloud (`Sonar way`, unmodified):** Gates both coordinator repo [`sagarrathi16_break-it`](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) (`main` **`OK`**, `86.2%` coverage, `0` bugs, `0` vulnerabilities, `0` code smells, `0` hotspots) and every target Draft PR via [`TARGET_SONAR_PROJECT_KEY`](.env.example).
 - **Sonar Vortex Status:** Checked live via `tirion vortex status`: **`unavailable_free_org`** (`exit 1` on `sagarrathi16`). `Break It` falls back honestly to the SonarQube Cloud REST API with zero faked Vortex logs.
-- **AI Tools Disclosure (Rule 03):** **Antigravity (Gemini)** assisted with planning, architecture docs, TypeScript scaffolding, iterative debugging, and test verification alongside **Tirion (`0.5.0.983`)**. All overnight shift fixes ran strictly through headless `tirion --prompt`.
+- **AI Tools Disclosure:** **Gemini** assisted with code implementation and debugging alongside **Tirion (`0.5.0.983`)**. All overnight shift fixes ran strictly through headless `tirion --prompt`.
 
 ---
 
-## The 4 Picky-Judge Attack Packs (`src/actors/breaker.ts`)
+## The 4 Bug Categories Scanned (`src/actors/breaker.ts`)
 
-1. **Bad-Input Pack:** `null`, `""`, empty arrays, malformed JSON, duplicate keys, boundary values on `JSON.parse` & `parse*`/`decode*`/`validate*`.
-2. **Silent-Failure Pack:** `catch {}`, literal-return `catch` blocks, noop `.catch(() => {})`, ignored `Promise.allSettled` rejections, and SonarQube issues. Auto-skips intentional cleanup/predicate helpers as `benign_skip` (`0` LLM calls).
-3. **Double-Call & Race Pack:** Concurrent duplicate calls & mid-call `AbortSignal` against exported async functions touching caches, tokens, refreshes, or shared state (excluding `register*Command` CLI wrappers).
-4. **Partial-Failure & Boundary Pack:** Multi-step local filesystem/config writes strictly inside isolated `os.tmpdir()` scratch directories.
+1. **Bad Input:** `null`, `""`, empty arrays, malformed JSON, duplicate keys, and boundary values on `JSON.parse` & `parse*`/`decode*`/`validate*`.
+2. **Silent Failure:** `catch {}`, literal-return `catch` blocks, noop `.catch(() => {})`, ignored `Promise.allSettled` rejections, and SonarQube issues. Auto-skips intentional cleanup/predicate helpers as `benign_skip` (`0` LLM calls).
+3. **Double-Call & Race:** Concurrent duplicate calls & mid-call `AbortSignal` against exported async functions touching caches, tokens, refreshes, or shared state (excluding `register*Command` CLI wrappers).
+4. **Partial-Failure Writes:** Multi-step local filesystem/config writes strictly inside isolated `os.tmpdir()` scratch directories.
 
 ---
 
@@ -128,8 +128,8 @@ node dist/cli/main.js resume --repo /path/to/git-repo --state-dir /tmp/bi-state 
 
 ---
 
-## Safety & Rule 09 Separation
+## Safety & Log Separation
 
 - **External Bailiff Verifier:** Lives outside target worktrees. Checks [`config/protected-paths.json`](./config/protected-paths.json) pre-test, scans diffs (verified against post-patch file AST) for skips/suppressions/env-cheats/silent swaps, runs `build` + Vitest `--allowOnly=false`, re-runs the exact failing repro test, checks caller-safety `[CONTRACT CHANGE]`, polls live SonarQube Cloud API for exact `headSha` + unchanged `gateConditionsHash`, and enforces Omega `Recipe 59` `decidePromotion`.
 - **Zero Bypass Flags / Zero Secrets:** No `--skip-gate`, `--no-verify`, `--force-promote`, or `--approved-by` flags (`npm run check:security` enforces). `.env*` and `.omega/` are gitignored; `redactor.ts` scrubs secrets before ledger writes.
-- **Strict Rule 09 Separation:** Organic Run A shifts live in `runs/night-shift-*.jsonl`; synthetic guardrail probes live in `tests/adversarial-probes/` → [`artifacts/self-check-report.json`](./artifacts/self-check-report.json) stamped `SYNTHETIC SELF-TEST PROBE — VERIFIES GUARDRAIL, NOT LIVE TIRION OUTPUT`.
+- **Separate Real vs. Synthetic Logs:** Real overnight runs are stored in `runs/night-shift-*.jsonl`; synthetic guardrail self-tests live strictly in `tests/adversarial-probes/` and write [`artifacts/self-check-report.json`](./artifacts/self-check-report.json) stamped `SYNTHETIC SELF-TEST PROBE — VERIFIES GUARDRAIL, NOT LIVE TIRION OUTPUT`.
