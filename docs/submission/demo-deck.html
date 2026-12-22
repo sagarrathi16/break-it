@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Break It Demo Deck (2:45)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #192030;
+      --border: #263044;
+      --text: #eef1f7;
+      --muted: #93a1b8;
+      --green: #4ade80;
+      --green-bg: rgba(74, 222, 128, 0.12);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.12);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.12);
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 80% 0%, #162038 0%, var(--bg) 52%);
+      color: var(--text);
+    }
+    .deck { height: 100vh; width: 100vw; position: relative; }
+    .slide {
+      position: absolute; inset: 0;
+      display: none; flex-direction: column; justify-content: center;
+      padding: 64px 88px 80px;
+      animation: fade 180ms ease-out;
+    }
+    .slide.active { display: flex; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow {
+      font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--amber); font-weight: 700; margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(44px, 5vw, 72px); line-height: 1.06; margin: 0 0 22px; letter-spacing: -0.025em; }
+    h2 { font-size: clamp(32px, 3.6vw, 50px); line-height: 1.12; margin: 0 0 26px; letter-spacing: -0.02em; }
+    p.lead { font-size: clamp(19px, 1.8vw, 24px); color: var(--muted); line-height: 1.5; max-width: 980px; margin: 0; }
+    .accent { color: var(--green); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 28px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px 26px;
+    }
+    .card.good { border-color: rgba(74, 222, 128, 0.35); background: linear-gradient(180deg, rgba(74, 222, 128, 0.06), var(--surface)); }
+    .card.warn { border-color: rgba(251, 191, 36, 0.35); }
+    .card.bad { border-color: rgba(248, 113, 113, 0.35); background: linear-gradient(180deg, rgba(248, 113, 113, 0.05), var(--surface)); }
+    .card h3 { margin: 0 0 10px; font-size: 20px; }
+    .card ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 17px; line-height: 1.65; }
+    .kpi { font-size: 46px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; margin-bottom: 6px; }
+    .kpi-label { font-size: 15px; color: var(--muted); font-weight: 600; }
+    .kpi.green { color: var(--green); }
+    .kpi.amber { color: var(--amber); }
+    .kpi.red { color: var(--red); }
+    .kpi.blue { color: var(--blue); }
+    .pill {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+    }
+    .pill.green { background: var(--green-bg); color: var(--green); }
+    .pill.amber { background: var(--amber-bg); color: var(--amber); }
+    .pill.red { background: var(--red-bg); color: var(--red); }
+    .pill.blue { background: var(--blue-bg); color: var(--blue); }
+    .flow {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+      align-items: stretch; gap: 12px; margin-top: 26px;
+    }
+    .arrow { display: flex; align-items: center; color: var(--muted); font-size: 28px; font-weight: 700; }
+    .step-num { font-size: 13px; color: var(--blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+    .step-desc { color: var(--muted); font-size: 15.5px; line-height: 1.5; margin-top: 8px; }
+    .bar-row { display: grid; grid-template-columns: 280px 1fr 110px; align-items: center; gap: 18px; margin: 14px 0; }
+    .bar-label { font-size: 16px; font-weight: 600; }
+    .bar-sub { display: block; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+    .track { height: 22px; background: var(--surface-2); border-radius: 999px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+    .fill { height: 100%; border-radius: 999px; }
+    .fill.ok { background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .fill.err { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .threshold { position: absolute; left: 80%; top: 0; bottom: 0; width: 2px; background: #fbbf24; }
+    .bar-val { font-size: 16px; font-weight: 800; text-align: right; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+    .checkpoint-row {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+      align-items: center; gap: 12px; margin-top: 30px;
+    }
+    .cp {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; text-align: center;
+    }
+    .cp.done { border-color: rgba(74, 222, 128, 0.5); background: var(--green-bg); }
+    .cp.crash { border-color: rgba(248, 113, 113, 0.6); background: var(--red-bg); }
+    .cp.resume { border-color: rgba(96, 165, 250, 0.55); background: var(--blue-bg); }
+    .cp strong { display: block; font-size: 18px; margin-bottom: 6px; }
+    .cp span { font-size: 14px; color: var(--muted); }
+    .footer {
+      position: fixed; left: 88px; right: 88px; bottom: 26px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; color: var(--muted);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+    .hint { color: #64748b; }
+    .hide-hint .hint { visibility: hidden; }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- Slide 1: The Boring Chore -->
+    <section class="slide active">
+      <div class="eyebrow">WeMakeDevs Night Shift · 2026</div>
+      <h1>Hand the boring audit chore<br/>to an AI agent <span class="accent">overnight.</span></h1>
+      <p class="lead">CI is green, yet swallowed errors, unguarded inputs, and missing abort checks sit in the backlog forever. <strong>Break It</strong> checks them while you sleep and leaves verified Draft PRs waiting by 9 AM.</p>
+      <div class="grid-2">
+        <div class="card bad">
+          <h3>Manual Friday Chore (Put Off Forever)</h3>
+          <ul>
+            <li>Grep for <span class="mono">catch {}</span>, unguarded parsers, missing <span class="mono">AbortSignal</span></li>
+            <li>Write a failing Vitest repro to prove the bug is real</li>
+            <li>Patch, rebuild, run full suite without breaking callers</li>
+            <li>Wait on CI + SonarQube Cloud coverage gates</li>
+          </ul>
+        </div>
+        <div class="card good">
+          <h3>Break It Overnight (Zero Auto-Merges)</h3>
+          <ul>
+            <li>Deterministic 0-LLM scan skips safe cleanup helpers</li>
+            <li>Proves real bugs with failing Vitest repro first</li>
+            <li><strong>Tirion</strong> patches in isolated worktrees via <strong>Omega</strong></li>
+            <li>Blocks anything below unmodified <strong>Sonar way</strong> (80% cov)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="tag-row">
+        <span class="pill blue">Sonar Tirion 0.5.0.983</span>
+        <span class="pill green">SonarQube Cloud (Sonar way)</span>
+        <span class="pill amber">Future AGI Omega 1.4.2</span>
+      </div>
+    </section>
+
+    <!-- Slide 2: Architecture -->
+    <section class="slide">
+      <div class="eyebrow">How You Hand It Over Safely</div>
+      <h2>One overnight loop. Seven independent gates.</h2>
+      <p class="lead">Omega orchestrates headless Tirion inside isolated git worktrees. Bailiff verifies every patch from outside the worktree before any Draft PR is opened.</p>
+      <div class="flow">
+        <div class="card">
+          <div class="step-num">Step 1 · Breaker</div>
+          <h3>Find &amp; Prove</h3>
+          <div class="step-desc">4 packs: bad input, silent failure, race/abort, partial writes. Auto-skips safe helpers. Keeps only suspects that fail a real Vitest repro.</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card">
+          <div class="step-num">Step 2 · Fixer</div>
+          <h3>Tirion Patches</h3>
+          <div class="step-desc">Omega Recipe 52 runs headless <span class="mono">tirion --prompt</span> inside an isolated branch worktree with secrets stripped and fail-on-ask enabled.</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card warn">
+          <div class="step-num">Step 3 · Bailiff</div>
+          <h3>7 Hard Gates</h3>
+          <div class="step-desc">Protected paths, anti-cheat AST, build, full Vitest delta, repro re-test, live <strong>SonarQube Cloud</strong>, and Omega Recipe 59 receipt.</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card good">
+          <div class="step-num">Step 4 · Clerk</div>
+          <h3>Morning Desk</h3>
+          <div class="step-desc">Draft PRs only (never auto-merged) plus a 2-minute Morning Report generated straight from the SHA-256 ledger.</div>
+        </div>
+      </div>
+      <div class="tag-row">
+        <span class="pill green">break-it main: Sonar OK · 86.2% cov · 0 bugs · 0 smells</span>
+        <span class="pill amber">Vortex unavailable on free org → honest REST API fallback</span>
+      </div>
+    </section>
+
+    <!-- Slide 3: Real 8.12h Run A Results -->
+    <section class="slide">
+      <div class="eyebrow">Real Unattended Proof · sagarrathi16/relay-hub</div>
+      <h2>8.12 hours unattended. Zero fake passes.</h2>
+      <div class="grid-4">
+        <div class="card"><div class="kpi blue">8.12h</div><div class="kpi-label">9/9 hourly epochs (0 touches)</div></div>
+        <div class="card good"><div class="kpi green">2</div><div class="kpi-label">Verified Draft PRs (100% cov)</div></div>
+        <div class="card bad"><div class="kpi red">1 + 3</div><div class="kpi-label">Blocked by Sonar + local gates</div></div>
+        <div class="card"><div class="kpi amber">23 + 21</div><div class="kpi-label">Pre-filtered + skipped safely</div></div>
+      </div>
+      <div class="card" style="margin-top: 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:18px;">Live SonarQube Cloud <span class="mono">new_coverage</span> Gate (yellow line = 80% minimum)</strong>
+          <span class="pill blue">Ledger valid · 73 lines · tail=77cd3ea472de2ee5</span>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">PR #3 · decodeHtmlEntities<span class="bar-sub">bad-input · 0 issues · verified</span></div>
+          <div class="track"><div class="fill ok" style="width:100%;"></div><div class="threshold"></div></div>
+          <div class="bar-val" style="color:var(--green);">100% OK</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">PR #4 · computeMediaDHashes<span class="bar-sub">silent-failure · 0 issues · verified</span></div>
+          <div class="track"><div class="fill ok" style="width:100%;"></div><div class="threshold"></div></div>
+          <div class="bar-val" style="color:var(--green);">100% OK</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">PR #2 · readRuntimeFile<span class="bar-sub">CI passed, Sonar blocked · quarantined</span></div>
+          <div class="track"><div class="fill err" style="width:62.5%;"></div><div class="threshold"></div></div>
+          <div class="bar-val" style="color:var(--red);">62.5% NO</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4: Pull-the-Plug Recovery -->
+    <section class="slide">
+      <div class="eyebrow">Crash-Safe Overnight Operations</div>
+      <h2>If a process dies at 3 AM, nothing restarts from zero.</h2>
+      <p class="lead">Every epoch and step commits to <span class="mono">node:sqlite</span> WAL storage with an append-only SHA-256 ledger. Verified on both native Windows and Linux Node v22.18.0 (WSL2).</p>
+      <div class="checkpoint-row">
+        <div class="cp done"><strong>1. Epoch Runs</strong><span>Checkpointed to SQLite + JSONL</span></div>
+        <div class="arrow">→</div>
+        <div class="cp crash"><strong>2. Process Killed</strong><span>Stale dead-PID lock left behind</span></div>
+        <div class="arrow">→</div>
+        <div class="cp resume"><strong>3. <span class="mono">resume</span> Called</strong><span><span class="mono">lock_reclaimed</span> (dead PID)</span></div>
+        <div class="arrow">→</div>
+        <div class="cp done"><strong>4. Continues Cleanly</strong><span><span class="mono">epoch_skipped_completed</span> · 0 repeats</span></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Zero Duplicate Side Effects</h3>
+          <ul>
+            <li>Deterministic branch names + <span class="mono">push_intent</span> table</li>
+            <li>Adopts existing pushed branch / PR instead of duplicating</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Cross-Platform Tested</h3>
+          <ul>
+            <li>Windows <span class="mono">taskkill /T /F</span> &amp; POSIX process-group kill</li>
+            <li>WSL2 Ubuntu Node <span class="mono">v22.18.0</span>: 12/12 recovery tests passed</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5: Honest Morning Wrap -->
+    <section class="slide">
+      <div class="eyebrow">Morning Coffee Review</div>
+      <h2>One boring chore. Handed off overnight. <span class="accent">Two minutes to review.</span></h2>
+      <div class="grid-2">
+        <div class="card good">
+          <h3>What You Wake Up To</h3>
+          <ul>
+            <li>Draft PRs only, never auto-merged to <span class="mono">main</span></li>
+            <li>Exact active time (30.0m) vs wait time (456.8m)</li>
+            <li>Real failures &amp; caveats listed plainly (including PR #4 tradeoff)</li>
+            <li>Zero bypass flags, zero committed secrets, full audit anchor</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Try It In 5 Minutes</h3>
+          <ul>
+            <li><span class="mono">github.com/sagarrathi16/break-it</span></li>
+            <li><span class="mono">npm ci &amp;&amp; npm run build</span></li>
+            <li><span class="mono">npm run test:self-check</span> (31/31 blocked)</li>
+            <li>Offline pull-the-plug test runs with zero API tokens</li>
+          </ul>
+        </div>
+      </div>
+      <div class="tag-row">
+        <span class="pill green">MIT License</span>
+        <span class="pill blue">Zero Docker · Zero Open Ports</span>
+        <span class="pill amber">Rule 09 Separated (runs/ vs artifacts/)</span>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="footer">
+    <span><strong>Break It</strong> · WeMakeDevs Night Shift</span>
+    <span class="hint">← / → navigate · F11 fullscreen · H hide hints</span>
+    <span id="counter">1 / 5</span>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const counter = document.getElementById('counter');
+    let idx = 0;
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+      if (e.key.toLowerCase() === 'h') document.body.classList.toggle('hide-hint');
+    });
+  </script>
+</body>
+</html>
