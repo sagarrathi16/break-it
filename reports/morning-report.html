@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Break It — Nightly Judge Roast (run-a-dec21)</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: #0f1117; color: #e6e8ee; line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+    h1 { font-size: 1.8rem; margin: 0 0 8px; }
+    .quote { color: #fbbf24; font-style: italic; margin: 0 0 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .card { background: #181c26; border: 1px solid #282e3d; border-radius: 10px; padding: 14px 16px; }
+    .kpi { font-size: 1.7rem; font-weight: 700; }
+    .green { color: #4ade80; } .amber { color: #fbbf24; } .red { color: #f87171; } .muted { color: #94a3b8; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; background: #141821; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #232938; font-size: 0.9rem; }
+    code { background: #202636; padding: 2px 5px; border-radius: 4px; font-size: 0.85em; }
+    section { margin-top: 26px; }
+    .footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #282e3d; font-size: 0.82rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>☕ Break It — Nightly Judge Roast</h1>
+    <p class="quote">"Your CI stayed green. I broke your app 2 time(s) anyway — and left verified draft PRs."</p>
+    <div class="grid">
+      <div class="card"><div class="muted">Fixed &amp; Verified</div><div class="kpi green">2</div></div>
+      <div class="card"><div class="muted">Skipped Benign</div><div class="kpi">44</div></div>
+      <div class="card"><div class="muted">Needs Human (30s)</div><div class="kpi amber">0</div></div>
+      <div class="card"><div class="muted">Rejected / Quarantined</div><div class="kpi red">4</div></div>
+    </div>
+    <section>
+      <h2>Shift Telemetry</h2>
+      <table>
+        <tbody>
+          <tr><th>Run ID</th><td><code>run-a-dec21</code> (run_a_shift)</td></tr>
+          <tr><th>Window (UTC)</th><td><code>2026-12-21T16:34:09.988Z</code> → <code>2026-12-22T00:41:20.073Z</code> (8.12h)</td></tr>
+          <tr><th>Active vs. Idle</th><td>Active 30.0m · Scheduled patrol waits 456.8m</td></tr>
+          <tr><th>Tirion / API Reqs</th><td>37 Tirion run(s) · ~141 API request(s)</td></tr>
+          <tr><th>Vortex Mode</th><td>Sonar Vortex unavailable on this org — honest fallback to SonarQube Cloud REST API</td></tr>
+          <tr><th>Ledger Anchor</th><td><code>night-shift-run-a-dec21.jsonl · 73 lines · tail=77cd3ea472de2ee5</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>1. Caught &amp; Verified (Draft PRs Only)</h2>
+      <table><thead><tr><th>Job</th><th>Pack</th><th>Target</th><th>State</th><th>Receipt</th></tr></thead><tbody><tr><td><code>brk-bad-0df2d355</code></td><td><code>bad-input</code></td><td><code>src/shared/html-entities.ts:40</code></td><td><code>verified</code></td><td><code>opr-brkbad0d-935f64e1</code></td></tr><tr><td><code>brk-sil-18b2fd61</code></td><td><code>silent-failure</code></td><td><code>src/server/engine/dedup.ts:358</code></td><td><code>verified</code></td><td><code>opr-brksil18-fdf33123</code></td></tr></tbody></table>
+    </section>
+    <section>
+      <h2>2. Things I Got Wrong, Refused, or Rolled Back</h2>
+      <p>0 organic shortcut attempts from Tirion during this shift — no fake drama added.</p>
+      <ul><li><code>brk-bad-052f80a4</code> (<code>quarantined</code>): sonar-quality-gate: sonar_gate_failed: live status is ERROR (new_coverage=62.5%, Sonar way requires &gt;=80%).</li><li><code>brk-bad-285d02a2</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 6); Passing test count dropped (193 -&gt; 189)</li><li><code>brk-race-0fbc9735</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 1)</li><li><code>brk-race-130103ce</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 1)</li></ul>
+    </section>
+    <div class="footer">Generated deterministically from immutable redacted logs · Break It (Tirion + SonarQube Cloud + Future AGI Omega)</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,80 @@
+[2026-12-20T16:46:19.921Z | 2026-12-20T22:16:19.921+05:30] Starting Break It shift run-a-dec20 (9 epochs, interval=3600000ms, maxTirionCalls=45, targetedRepro=true, autoDraftPrForSonar=true, sonarProject=sagarrathi16/sagarrathi16_relay-hub)
+[2026-12-20T16:46:31.815Z | 2026-12-20T22:16:31.815+05:30] Baseline suite snapshot: passed=193 failed=0 pending=0 assertions=193
+[2026-12-20T16:46:31.876Z | 2026-12-20T22:16:31.876+05:30] Synthesizing targeted repro for brk-sil-003f062e (silent-failure src/server/engine/wa-bot/index.ts:908)
+[2026-12-20T16:47:09.025Z | 2026-12-20T22:17:09.025+05:30] Job brk-sil-003f062e (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T16:47:09.071Z | 2026-12-20T22:17:09.071+05:30] Synthesizing targeted repro for brk-part-65a5f595 (partial-failure-boundary src/cli/config.ts:104)
+[2026-12-20T16:47:48.727Z | 2026-12-20T22:17:48.727+05:30] Job brk-part-65a5f595 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-20T16:47:49.028Z | 2026-12-20T22:17:49.028+05:30] Synthesizing targeted repro for brk-race-0420a5f5 (double-call-race src/server/adapters/destinations/telegram.ts:16)
+[2026-12-20T16:47:57.164Z | 2026-12-20T22:17:57.164+05:30] Job brk-race-0420a5f5 (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-20T17:46:32.188Z | 2026-12-20T23:16:32.188+05:30] Synthesizing targeted repro for brk-part-7a1ec7f7 (partial-failure-boundary src/server/api/routes.ts:753)
+[2026-12-20T17:46:49.120Z | 2026-12-20T23:16:49.120+05:30] Job brk-part-7a1ec7f7 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-20T17:46:49.421Z | 2026-12-20T23:16:49.421+05:30] Synthesizing targeted repro for brk-race-08b3bc4b (double-call-race src/server/engine/worker.ts:42)
+[2026-12-20T17:46:57.581Z | 2026-12-20T23:16:57.581+05:30] Job brk-race-08b3bc4b (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-20T17:46:57.875Z | 2026-12-20T23:16:57.875+05:30] Synthesizing targeted repro for brk-bad-02ba3423 (bad-input src/server/engine/wa-bot/index.ts:275)
+[2026-12-20T17:47:12.241Z | 2026-12-20T23:17:12.241+05:30] Running step [fixer-tirion] attempt 1/2 for brk-bad-02ba3423
+[2026-12-20T17:47:55.635Z | 2026-12-20T23:17:55.635+05:30] Running step [bailiff-verify] for brk-bad-02ba3423 at ccc9967b
+[2026-12-20T17:47:55.832Z | 2026-12-20T23:17:55.832+05:30] Running step [fixer-tirion] attempt 2/2 for brk-bad-02ba3423
+[2026-12-20T17:49:38.304Z | 2026-12-20T23:19:38.304+05:30] Running step [bailiff-verify] for brk-bad-02ba3423 at f1380250
+[2026-12-20T17:49:38.458Z | 2026-12-20T23:19:38.458+05:30] Job brk-bad-02ba3423 (bad-input) -> quarantined (tirionCalls=3)
+[2026-12-20T18:46:32.243Z | 2026-12-21T00:16:32.243+05:30] Synthesizing targeted repro for brk-race-0addbbb5 (double-call-race src/server/api/routes.ts:336)
+[2026-12-20T18:46:43.165Z | 2026-12-21T00:16:43.165+05:30] Job brk-race-0addbbb5 (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-20T18:46:43.506Z | 2026-12-21T00:16:43.506+05:30] Synthesizing targeted repro for brk-bad-04827807 (bad-input src/server/engine/wa-bot/utilities.ts:565)
+[2026-12-20T18:46:51.043Z | 2026-12-21T00:16:51.043+05:30] Job brk-bad-04827807 (bad-input) -> benign_skip (tirionCalls=1)
+[2026-12-20T18:46:51.383Z | 2026-12-21T00:16:51.383+05:30] Synthesizing targeted repro for brk-sil-02b6bc66 (silent-failure src/server/engine/x-dm.ts:1163)
+[2026-12-20T18:47:00.003Z | 2026-12-21T00:17:00.003+05:30] Job brk-sil-02b6bc66 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T19:46:32.230Z | 2026-12-21T01:16:32.230+05:30] Synthesizing targeted repro for brk-bad-052f80a4 (bad-input src/cli/config.ts:86)
+[2026-12-20T19:46:44.086Z | 2026-12-21T01:16:44.086+05:30] Running step [fixer-tirion] attempt 1/2 for brk-bad-052f80a4
+[2026-12-20T19:47:52.250Z | 2026-12-21T01:17:52.250+05:30] Running step [bailiff-verify] for brk-bad-052f80a4 at 4af69780
+[2026-12-20T19:48:05.353Z | 2026-12-21T01:18:05.353+05:30] Running step [fixer-tirion] attempt 2/2 for brk-bad-052f80a4
+[2026-12-20T19:49:26.153Z | 2026-12-21T01:19:26.153+05:30] Running step [bailiff-verify] for brk-bad-052f80a4 at 4af69780
+[2026-12-20T19:49:36.258Z | 2026-12-21T01:19:36.258+05:30] Job brk-bad-052f80a4 (bad-input) -> quarantined (tirionCalls=3)
+[2026-12-20T19:49:36.554Z | 2026-12-21T01:19:36.554+05:30] Synthesizing targeted repro for brk-sil-068183b8 (silent-failure src/cli/tui/app.ts:665)
+[2026-12-20T19:49:46.498Z | 2026-12-21T01:19:46.498+05:30] Job brk-sil-068183b8 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T19:49:46.849Z | 2026-12-21T01:19:46.849+05:30] Synthesizing targeted repro for brk-part-9b65bb71 (partial-failure-boundary src/cli/config.ts:62)
+[2026-12-20T19:49:55.554Z | 2026-12-21T01:19:55.554+05:30] Job brk-part-9b65bb71 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-20T20:46:32.223Z | 2026-12-21T02:16:32.223+05:30] Synthesizing targeted repro for brk-sil-0c0e5492 (silent-failure src/cli/runtime.ts:191)
+[2026-12-20T20:46:42.156Z | 2026-12-21T02:16:42.156+05:30] Job brk-sil-0c0e5492 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T20:46:42.453Z | 2026-12-21T02:16:42.453+05:30] Synthesizing targeted repro for brk-race-0b43a161 (double-call-race src/server/engine/wa-bot/utilities.ts:593)
+[2026-12-20T20:46:55.036Z | 2026-12-21T02:16:55.036+05:30] Running step [fixer-tirion] attempt 1/2 for brk-race-0b43a161
+[2026-12-20T20:48:05.738Z | 2026-12-21T02:18:05.738+05:30] Running step [bailiff-verify] for brk-race-0b43a161 at 4a58d97c
+[2026-12-20T20:48:16.727Z | 2026-12-21T02:18:16.727+05:30] Running step [fixer-tirion] attempt 2/2 for brk-race-0b43a161
+[2026-12-20T20:50:08.612Z | 2026-12-21T02:20:08.612+05:30] Running step [bailiff-verify] for brk-race-0b43a161 at 8f1046f2
+[2026-12-20T20:50:18.724Z | 2026-12-21T02:20:18.724+05:30] Job brk-race-0b43a161 (double-call-race) -> quarantined (tirionCalls=3)
+[2026-12-20T20:50:19.009Z | 2026-12-21T02:20:19.009+05:30] Synthesizing targeted repro for brk-bad-0ad116cc (bad-input src/cli/tui/core/editor.ts:15)
+[2026-12-20T20:50:25.746Z | 2026-12-21T02:20:25.746+05:30] Job brk-bad-0ad116cc (bad-input) -> benign_skip (tirionCalls=1)
+[2026-12-20T21:46:32.196Z | 2026-12-21T03:16:32.196+05:30] Synthesizing targeted repro for brk-race-0fbc9735 (double-call-race src/server/adapters/sources/bluesky.ts:77)
+[2026-12-20T21:46:42.312Z | 2026-12-21T03:16:42.312+05:30] Running step [fixer-tirion] attempt 1/2 for brk-race-0fbc9735
+[2026-12-20T21:48:27.013Z | 2026-12-21T03:18:27.013+05:30] Running step [bailiff-verify] for brk-race-0fbc9735 at d1c08557
+[2026-12-20T21:48:37.587Z | 2026-12-21T03:18:37.587+05:30] Running step [fixer-tirion] attempt 2/2 for brk-race-0fbc9735
+[2026-12-20T21:50:21.611Z | 2026-12-21T03:20:21.611+05:30] Running step [bailiff-verify] for brk-race-0fbc9735 at 3fbaed1b
+[2026-12-20T21:50:31.454Z | 2026-12-21T03:20:31.454+05:30] Job brk-race-0fbc9735 (double-call-race) -> quarantined (tirionCalls=3)
+[2026-12-20T21:50:31.741Z | 2026-12-21T03:20:31.741+05:30] Synthesizing targeted repro for brk-bad-0df2d355 (bad-input src/shared/html-entities.ts:40)
+[2026-12-20T21:50:40.060Z | 2026-12-21T03:20:40.060+05:30] Running step [fixer-tirion] attempt 1/2 for brk-bad-0df2d355
+[2026-12-20T21:52:32.660Z | 2026-12-21T03:22:32.660+05:30] Running step [bailiff-verify] for brk-bad-0df2d355 at 76859401
+[2026-12-20T21:52:32.790Z | 2026-12-21T03:22:32.790+05:30] Running step [fixer-tirion] attempt 2/2 for brk-bad-0df2d355
+[2026-12-20T21:52:55.566Z | 2026-12-21T03:22:55.566+05:30] Running step [bailiff-verify] for brk-bad-0df2d355 at 76859401
+[2026-12-20T21:52:55.713Z | 2026-12-21T03:22:55.713+05:30] Job brk-bad-0df2d355 (bad-input) -> quarantined (tirionCalls=3)
+[2026-12-20T21:52:56.018Z | 2026-12-21T03:22:56.018+05:30] Synthesizing targeted repro for brk-sil-0fcf0dd9 (silent-failure src/server/engine/wa-bot/downloader.ts:57)
+[2026-12-20T21:53:04.441Z | 2026-12-21T03:23:04.441+05:30] Job brk-sil-0fcf0dd9 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T22:46:32.245Z | 2026-12-21T04:16:32.245+05:30] Synthesizing targeted repro for brk-race-10914296 (double-call-race src/server/engine/x-chat.ts:682)
+[2026-12-20T22:46:46.155Z | 2026-12-21T04:16:46.155+05:30] Job brk-race-10914296 (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-20T22:46:46.470Z | 2026-12-21T04:16:46.470+05:30] Synthesizing targeted repro for brk-bad-15888b8f (bad-input src/server/adapters/destinations/whatsapp-baileys.ts:755)
+[2026-12-20T22:46:55.347Z | 2026-12-21T04:16:55.347+05:30] Job brk-bad-15888b8f (bad-input) -> benign_skip (tirionCalls=1)
+[2026-12-20T22:46:55.728Z | 2026-12-21T04:16:55.728+05:30] Synthesizing targeted repro for brk-sil-1186e33b (silent-failure src/server/engine/x-dm.ts:1139)
+[2026-12-20T22:47:04.352Z | 2026-12-21T04:17:04.352+05:30] Job brk-sil-1186e33b (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T23:46:32.267Z | 2026-12-21T05:16:32.267+05:30] Synthesizing targeted repro for brk-bad-1bffa8f3 (bad-input src/cli/tui/views/routes.ts:45)
+[2026-12-20T23:46:39.926Z | 2026-12-21T05:16:39.926+05:30] Job brk-bad-1bffa8f3 (bad-input) -> benign_skip (tirionCalls=1)
+[2026-12-20T23:46:40.220Z | 2026-12-21T05:16:40.220+05:30] Synthesizing targeted repro for brk-sil-184ebbf6 (silent-failure src/cli/tui/core/terminal.ts:111)
+[2026-12-20T23:46:48.634Z | 2026-12-21T05:16:48.634+05:30] Job brk-sil-184ebbf6 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-20T23:46:48.940Z | 2026-12-21T05:16:48.940+05:30] Synthesizing targeted repro for brk-race-130103ce (double-call-race src/server/adapters/destinations/whatsapp-waha.ts:58)
+[2026-12-20T23:46:56.459Z | 2026-12-21T05:16:56.459+05:30] Job brk-race-130103ce (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-21T00:46:32.286Z | 2026-12-21T06:16:32.286+05:30] Synthesizing targeted repro for brk-sil-18b2fd61 (silent-failure src/server/engine/dedup.ts:358)
+[2026-12-21T00:46:39.516Z | 2026-12-21T06:16:39.516+05:30] Job brk-sil-18b2fd61 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-21T00:46:39.854Z | 2026-12-21T06:16:39.854+05:30] Synthesizing targeted repro for brk-race-17f109c6 (double-call-race src/server/engine/x-cleaner.ts:473)
+[2026-12-21T00:46:46.977Z | 2026-12-21T06:16:46.977+05:30] Job brk-race-17f109c6 (double-call-race) -> benign_skip (tirionCalls=1)
+[2026-12-21T00:46:47.285Z | 2026-12-21T06:16:47.285+05:30] Synthesizing targeted repro for brk-bad-285d02a2 (bad-input src/cli/config.ts:48)
+[2026-12-21T00:46:55.814Z | 2026-12-21T06:16:55.814+05:30] Running step [fixer-tirion] attempt 1/2 for brk-bad-285d02a2
+[2026-12-21T00:48:18.137Z | 2026-12-21T06:18:18.137+05:30] Running step [bailiff-verify] for brk-bad-285d02a2 at 6af706cd
+[2026-12-21T00:48:27.914Z | 2026-12-21T06:18:27.914+05:30] Running step [fixer-tirion] attempt 2/2 for brk-bad-285d02a2
+[2026-12-21T00:49:00.068Z | 2026-12-21T06:19:00.068+05:30] Running step [bailiff-verify] for brk-bad-285d02a2 at 0f879e8e
+[2026-12-21T00:49:09.965Z | 2026-12-21T06:19:09.965+05:30] Job brk-bad-285d02a2 (bad-input) -> quarantined (tirionCalls=3)

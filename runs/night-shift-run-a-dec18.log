@@ -1,0 +1,65 @@
+[2026-12-18T17:16:09.603Z | 2026-12-18T22:46:09.603+05:30] Starting Break It shift run-a-dec18 (9 epochs, interval=3600000ms, maxTirionCalls=36, targetedRepro=true, autoDraftPrForSonar=true, sonarProject=sagarrathi16/sagarrathi16_agent-skills-cli)
+[2026-12-18T17:16:14.817Z | 2026-12-18T22:46:14.817+05:30] Baseline suite snapshot: passed=55 failed=3 pending=0 assertions=58
+[2026-12-18T17:16:15.451Z | 2026-12-18T22:46:15.451+05:30] Synthesizing targeted repro for brk-sil-01b3f0e1 (silent-failure src/cli/fzf-search.ts:265)
+[2026-12-18T17:16:26.940Z | 2026-12-18T22:46:26.940+05:30] Running step [fixer-tirion] attempt 1/2 for brk-sil-01b3f0e1
+[2026-12-18T17:19:20.048Z | 2026-12-18T22:49:20.048+05:30] Running step [bailiff-verify] for brk-sil-01b3f0e1 at eeefbe7b
+[2026-12-18T17:19:25.493Z | 2026-12-18T22:49:25.493+05:30] Running step [fixer-tirion] attempt 2/2 for brk-sil-01b3f0e1
+[2026-12-18T17:20:41.108Z | 2026-12-18T22:50:41.108+05:30] Running step [bailiff-verify] for brk-sil-01b3f0e1 at 1530d66b
+[2026-12-18T17:20:46.411Z | 2026-12-18T22:50:46.411+05:30] Job brk-sil-01b3f0e1 (silent-failure) -> quarantined (tirionCalls=3)
+[2026-12-18T17:20:47.052Z | 2026-12-18T22:50:47.052+05:30] Synthesizing targeted repro for brk-part-08d2cc22 (partial-failure-boundary src/core/skillsdb.ts:339)
+[2026-12-18T17:20:59.768Z | 2026-12-18T22:50:59.768+05:30] Job brk-part-08d2cc22 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-18T18:16:16.421Z | 2026-12-18T23:46:16.421+05:30] Synthesizing targeted repro for brk-sil-0394abcb (silent-failure src/core/installer.ts:83)
+[2026-12-18T18:16:26.377Z | 2026-12-18T23:46:26.377+05:30] Running step [fixer-tirion] attempt 1/2 for brk-sil-0394abcb
+[2026-12-18T18:18:25.434Z | 2026-12-18T23:48:25.434+05:30] Running step [bailiff-verify] for brk-sil-0394abcb at 8defb617
+[2026-12-18T18:18:35.537Z | 2026-12-18T23:48:35.537+05:30] Opened/adopted Draft PR #1 for live SonarQube Cloud verification: https://github.com/sagarrathi16/agent-skills-cli/pull/1
+[2026-12-18T18:18:36.092Z | 2026-12-18T23:48:36.092+05:30] Running step [fixer-tirion] attempt 2/2 for brk-sil-0394abcb
+[2026-12-18T18:19:02.014Z | 2026-12-18T23:49:02.014+05:30] Running step [bailiff-verify] for brk-sil-0394abcb at 8defb617
+[2026-12-18T18:19:06.197Z | 2026-12-18T23:49:06.197+05:30] Opened/adopted Draft PR #1 for live SonarQube Cloud verification: https://github.com/sagarrathi16/agent-skills-cli/pull/1
+[2026-12-18T18:19:06.857Z | 2026-12-18T23:49:06.857+05:30] Job brk-sil-0394abcb (silent-failure) -> quarantined (tirionCalls=3)
+[2026-12-18T18:19:07.099Z | 2026-12-18T23:49:07.099+05:30] Synthesizing targeted repro for brk-part-289956f0 (partial-failure-boundary src/cli/commands/split.ts:83)
+[2026-12-18T18:19:18.169Z | 2026-12-18T23:49:18.169+05:30] Running step [fixer-tirion] attempt 1/2 for brk-part-289956f0
+[2026-12-18T18:21:11.820Z | 2026-12-18T23:51:11.820+05:30] Running step [bailiff-verify] for brk-part-289956f0 at 0dc87de7
+[2026-12-18T18:21:11.975Z | 2026-12-18T23:51:11.975+05:30] Running step [fixer-tirion] attempt 2/2 for brk-part-289956f0
+[2026-12-18T18:22:45.339Z | 2026-12-18T23:52:45.339+05:30] Running step [bailiff-verify] for brk-part-289956f0 at 14bfeb31
+[2026-12-18T18:22:45.490Z | 2026-12-18T23:52:45.490+05:30] Job brk-part-289956f0 (partial-failure-boundary) -> quarantined (tirionCalls=3)
+[2026-12-18T19:16:16.426Z | 2026-12-19T00:46:16.426+05:30] Synthesizing targeted repro for brk-sil-05a28ab7 (silent-failure src/cli/commands/install.ts:522)
+[2026-12-18T19:16:24.860Z | 2026-12-19T00:46:24.860+05:30] Job brk-sil-05a28ab7 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-18T19:16:25.119Z | 2026-12-19T00:46:25.119+05:30] Synthesizing targeted repro for brk-part-84793f6b (partial-failure-boundary src/core/item-installer.ts:93)
+[2026-12-18T19:16:45.204Z | 2026-12-19T00:46:45.204+05:30] Job brk-part-84793f6b (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-18T20:16:16.435Z | 2026-12-19T01:46:16.435+05:30] Synthesizing targeted repro for brk-sil-0d7eaa3e (silent-failure src/cli/commands/install.ts:682)
+[2026-12-18T20:16:35.118Z | 2026-12-19T01:46:35.118+05:30] Job brk-sil-0d7eaa3e (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-18T20:16:35.376Z | 2026-12-19T01:46:35.376+05:30] Synthesizing targeted repro for brk-part-944a8653 (partial-failure-boundary src/cli/commands/interactive.ts:403)
+[2026-12-18T20:16:43.807Z | 2026-12-19T01:46:43.807+05:30] Running step [fixer-tirion] attempt 1/2 for brk-part-944a8653
+[2026-12-18T20:17:44.689Z | 2026-12-19T01:47:44.689+05:30] Running step [bailiff-verify] for brk-part-944a8653 at f05283cf
+[2026-12-18T20:17:44.830Z | 2026-12-19T01:47:44.830+05:30] Running step [fixer-tirion] attempt 2/2 for brk-part-944a8653
+[2026-12-18T20:20:39.053Z | 2026-12-19T01:50:39.053+05:30] Running step [bailiff-verify] for brk-part-944a8653 at 31d3d575
+[2026-12-18T20:20:39.202Z | 2026-12-19T01:50:39.202+05:30] Job brk-part-944a8653 (partial-failure-boundary) -> quarantined (tirionCalls=3)
+[2026-12-18T21:16:16.460Z | 2026-12-19T02:46:16.460+05:30] Synthesizing targeted repro for brk-sil-0db88e3e (silent-failure src/cli/commands/install.ts:543)
+[2026-12-18T21:16:38.304Z | 2026-12-19T02:46:38.304+05:30] Job brk-sil-0db88e3e (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-18T21:16:38.569Z | 2026-12-19T02:46:38.569+05:30] Synthesizing targeted repro for brk-part-dfc2e3e8 (partial-failure-boundary src/core/marketplace.ts:72)
+[2026-12-18T21:17:22.122Z | 2026-12-19T02:47:22.122+05:30] Job brk-part-dfc2e3e8 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-18T22:16:16.477Z | 2026-12-19T03:46:16.477+05:30] Synthesizing targeted repro for brk-sil-0e6457d4 (silent-failure src/cli/commands/install.ts:620)
+[2026-12-18T22:16:30.651Z | 2026-12-19T03:46:30.651+05:30] Job brk-sil-0e6457d4 (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-18T22:16:30.900Z | 2026-12-19T03:46:30.900+05:30] Synthesizing targeted repro for brk-part-e19bf231 (partial-failure-boundary src/core/skill-lock.ts:108)
+[2026-12-18T22:16:45.463Z | 2026-12-19T03:46:45.463+05:30] Job brk-part-e19bf231 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-18T23:16:16.491Z | 2026-12-19T04:46:16.491+05:30] Synthesizing targeted repro for brk-sil-132afcb8 (silent-failure src/core/marketplace.ts:477)
+[2026-12-18T23:16:22.740Z | 2026-12-19T04:46:22.740+05:30] Running step [fixer-tirion] attempt 1/2 for brk-sil-132afcb8
+[2026-12-18T23:18:09.481Z | 2026-12-19T04:48:09.481+05:30] Running step [bailiff-verify] for brk-sil-132afcb8 at e1a32a96
+[2026-12-18T23:18:12.386Z | 2026-12-19T04:48:12.386+05:30] Running step [fixer-tirion] attempt 2/2 for brk-sil-132afcb8
+[2026-12-18T23:18:57.302Z | 2026-12-19T04:48:57.302+05:30] Running step [bailiff-verify] for brk-sil-132afcb8 at 4e59aa4c
+[2026-12-18T23:19:00.262Z | 2026-12-19T04:49:00.262+05:30] Job brk-sil-132afcb8 (silent-failure) -> quarantined (tirionCalls=3)
+[2026-12-18T23:19:00.531Z | 2026-12-19T04:49:00.531+05:30] Synthesizing targeted repro for brk-part-ebabd032 (partial-failure-boundary src/cli/commands/compose.ts:73)
+[2026-12-18T23:19:07.439Z | 2026-12-19T04:49:07.439+05:30] Job brk-part-ebabd032 (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-19T00:16:16.500Z | 2026-12-19T05:46:16.500+05:30] Synthesizing targeted repro for brk-sil-1b90e40b (silent-failure src/cli/commands/sandbox.ts:81)
+[2026-12-19T00:16:24.380Z | 2026-12-19T05:46:24.380+05:30] Job brk-sil-1b90e40b (silent-failure) -> benign_skip (tirionCalls=1)
+[2026-12-19T00:16:24.634Z | 2026-12-19T05:46:24.634+05:30] Synthesizing targeted repro for brk-part-017c804e (partial-failure-boundary src/cli/commands/mine.ts:103)
+[2026-12-19T00:16:30.880Z | 2026-12-19T05:46:30.880+05:30] Job brk-part-017c804e (partial-failure-boundary) -> benign_skip (tirionCalls=1)
+[2026-12-19T01:16:16.525Z | 2026-12-19T06:46:16.525+05:30] Synthesizing targeted repro for brk-sil-206f5525 (silent-failure src/cli/commands/show.ts:78)
+[2026-12-19T01:16:24.356Z | 2026-12-19T06:46:24.356+05:30] Running step [fixer-tirion] attempt 1/2 for brk-sil-206f5525
+[2026-12-19T01:16:52.687Z | 2026-12-19T06:46:52.687+05:30] Running step [bailiff-verify] for brk-sil-206f5525 at 27807324
+[2026-12-19T01:17:02.712Z | 2026-12-19T06:47:02.712+05:30] Opened/adopted Draft PR #2 for live SonarQube Cloud verification: https://github.com/sagarrathi16/agent-skills-cli/pull/2
+[2026-12-19T01:17:03.882Z | 2026-12-19T06:47:03.882+05:30] Running step [fixer-tirion] attempt 2/2 for brk-sil-206f5525
+[2026-12-19T01:18:26.784Z | 2026-12-19T06:48:26.784+05:30] Running step [bailiff-verify] for brk-sil-206f5525 at cf1acea5
+[2026-12-19T01:18:26.927Z | 2026-12-19T06:48:26.927+05:30] Job brk-sil-206f5525 (silent-failure) -> quarantined (tirionCalls=3)
+[2026-12-19T01:18:27.224Z | 2026-12-19T06:48:27.224+05:30] Synthesizing targeted repro for brk-part-01ff3bb5 (partial-failure-boundary src/cli/commands/recall.ts:129)
+[2026-12-19T01:18:38.399Z | 2026-12-19T06:48:38.399+05:30] Job brk-part-01ff3bb5 (partial-failure-boundary) -> benign_skip (tirionCalls=1)

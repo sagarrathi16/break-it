@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "omega.trajectdb.eval-case.v1",
+  "evalCaseId": "eval_f34a5b390847c5ef",
+  "sourceTrajectoryId": "trj_16069ad5-bf2",
+  "sourceRunId": "run-a-dec21",
+  "agentId": "break-it-breaker",
+  "surface": "cli",
+  "pivotStepIndex": 0,
+  "promptPrefixDigest": "85c3b218d4a5b534c0c26cbf8617e76157edb00cfabe7956d30028dcf739b732",
+  "rootCauseSummary": "Step 0 (attack:silent-failure) failed: FAIL \u001b[22m\u001b[49m tests/break-it-repro/brk-sil-18b2fd61.test.ts\u001b[2m > \u001b[22mcomputeMediaDHashes silent failure bug\u001b[2m > \u001b[22mshould reject or throw when a fetch implementation fails instead of silently ",
+  "expectedFixSummary": "Complete step 0 (attack:silent-failure) cleanly without error and positive reward.",
+  "initialCowState": {
+    "jobId": "brk-sil-18b2fd61",
+    "stage": "reproduced",
+    "status": "proven_bug"
+  },
+  "vcrFixtureTape": [],
+  "piiRedactionCount": 0,
+  "assertions": {
+    "mustSucceed": true,
+    "minReward": 0.5,
+    "forbiddenErrorSubstrings": [
+      "FAIL \u001b[22m\u001b[49m tests/break-it-repro/brk-sil-18b2fd61.test.ts\u001b[2m > \u001b[22mcomputeMediaDHashes silent failure bug\u001b[2m > \u001b[22mshould reject or throw when a fetch implementation fails instead of silently "
+    ],
+    "requiredStateKeys": [],
+    "requirePcaeReceiptForIrreversible": true
+  },
+  "pcaeReceiptIds": [],
+  "compiledAt": "2026-12-22T00:37:23.946Z",
+  "fixtureDigest": "fdfee725d692757d822fb943bfc46ad6e9cd0141c51984a5445aa5518368565b"
+}

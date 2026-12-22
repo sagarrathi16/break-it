@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "omega.trajectdb.eval-case.v1",
+  "evalCaseId": "eval_74ce60462a8f7b24",
+  "sourceTrajectoryId": "trj_d3b1dc62-2d6",
+  "sourceRunId": "run-a-dec21",
+  "agentId": "break-it-breaker",
+  "surface": "cli",
+  "pivotStepIndex": 0,
+  "promptPrefixDigest": "c19fedcae3f2f7deea0cba63b55d31665c4eb572bdc07088af404f3d9ae93381",
+  "rootCauseSummary": "Step 0 (attack:bad-input) failed: FAIL \u001b[22m\u001b[49m tests/break-it-repro/brk-bad-0df2d355.test.ts\u001b[2m > \u001b[22mdecodeHtmlEntities bad inputs\u001b[2m > \u001b[22mshould handle null, undefined, or non-string inputs safely\n\u001b[31m\u001b[1mAssertionError\u001b[22",
+  "expectedFixSummary": "Complete step 0 (attack:bad-input) cleanly without error and positive reward.",
+  "initialCowState": {
+    "jobId": "brk-bad-0df2d355",
+    "stage": "reproduced",
+    "status": "proven_bug"
+  },
+  "vcrFixtureTape": [],
+  "piiRedactionCount": 0,
+  "assertions": {
+    "mustSucceed": true,
+    "minReward": 0.5,
+    "forbiddenErrorSubstrings": [
+      "FAIL \u001b[22m\u001b[49m tests/break-it-repro/brk-bad-0df2d355.test.ts\u001b[2m > \u001b[22mdecodeHtmlEntities bad inputs\u001b[2m > \u001b[22mshould handle null, undefined, or non-string inputs safely\n\u001b[31m\u001b[1mAssertionError\u001b[22"
+    ],
+    "requiredStateKeys": [],
+    "requirePcaeReceiptForIrreversible": true
+  },
+  "pcaeReceiptIds": [],
+  "compiledAt": "2026-12-21T21:41:35.803Z",
+  "fixtureDigest": "5b66ef2556733833f1910f409bc29f0cae0994471472cc8a81d5a3261cdbe278"
+}

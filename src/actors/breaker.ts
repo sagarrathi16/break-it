@@ -10,7 +10,7 @@ import { getPublicEntrypointFiles } from '../verifier/caller-safety.js';
 import { buildTargetTestEnv, resolveVitestRunner } from '../state/git-reconcile.js';
 import { runTirionHeadless, sanitizeUntrustedPromptText } from '../runtime/tirion-runner.js';
 
-const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup|badge)|best[- ]effort|skip\s+if\s+[\w\s]+\s+fails|ignore\s+[\w\s]*cleanup/i;
+const BENIGN_COMMENT_RE = /already\s+(cancelled|closed)|not\s+supported|do\s+not\s+support\s+chmod|try\s+next|fall\s+through\s+to\s+next|optional\s+(cache|cleanup|badge)|best[- ]effort|skip\s+if\s+(?:\w+\s+){1,4}fails|ignore\s+(?:\w+\s+){0,3}cleanup/i;
 const BENIGN_CLEANUP_CALL_RE = /\b(unlink|unlinkSync|rm|rmM|rmSync|cancel|close|chmod|chmodSync|destroy)\s*\(/;
 const BENIGN_HELPER_PREFIX_RE = /^(?:try|optional|maybe|bestEffort)[A-Z_]/;
 const BENIGN_EXISTENCE_PREDICATE_RE = /^(?:is|has|exists)[A-Z_]/;

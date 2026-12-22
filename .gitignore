@@ -11,10 +11,12 @@ provider-credentials.json
 .omega/subagent-sessions.json
 .tirion/
 
-# Local SQLite databases & temp worktrees
+# Local SQLite databases, coordinator state & temp worktrees
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+.break-it-state*
+.break-it-worktrees/
 .nightshift-tmp/
 .nightshift-worktrees/
 
@@ -23,7 +25,7 @@ node_modules/
 dist/
 coverage/
 *.log
-!runs/night-shift.log
+!runs/night-shift*.log
 
 # OS noise
 Thumbs.db
