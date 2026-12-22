@@ -26,14 +26,16 @@
 
 ---
 
-## 2. Crystal-Clear `<= 2:50` Demo Video Script *(Zero Rambling, One Idea Per Screen)*
+## 2. Crystal-Clear `<= 2:50` Demo Video Script *(Framed Around the Boring Chore You Hand Off Overnight)*
+
+**Core Message (One Breath):** Every developer puts off the same boring backlog chore — auditing a repo whose CI is already green for swallowed errors, unguarded inputs, and missing abort checks, writing a failing test for each one, fixing it, waiting for SonarQube coverage, and opening Draft PRs. **Break It** lets you hand that exact chore to an AI agent before you sleep and wake up to verified Draft PRs (zero auto-merges) and an honest Morning Report.
 
 **Goal:** A judge watching **once** with zero prior context immediately understands:
-1. What problem Break It solves (10s)
-2. How **Tirion + SonarQube Cloud + Omega** work together (25s)
+1. **The boring chore** every developer puts off — and why it's safe to hand over overnight (15s)
+2. How **Tirion + SonarQube Cloud + Omega** do the chore together without cheating (25s)
 3. Real **8.12h unattended Run A** proof (`PR #3` & `PR #4` verified `OK`, `PR #2` blocked at `62.5%`) (55s)
-4. **Live uncut Pull-the-Plug** kill + resume (45s)
-5. **Nightly Judge Roast** Morning Report + honest caveats (25s)
+4. **Live uncut Pull-the-Plug** kill + resume proving you can leave it running overnight (45s)
+5. **Morning Report** + honest caveats showing why a real team would trust it (25s)
 
 **Before hitting Record (Prep Checklist):**
 - [ ] Close browser notifications, emails, `.env`, and Slack/Discord popups.
@@ -50,14 +52,14 @@
 
 ### Second-by-Second Shot List (`2:45` total)
 
-| Time | On Screen | Narration (Read Naturally — ~370 words total) |
+| Time | On Screen | Narration (Read Naturally — ~380 words total) |
 |---|---|---|
-| **0:00–0:15** *(Hook)* | Tab 1: `break-it` README hero quote + Mermaid diagram. | "Your CI tests are green, yet swallowed errors and bad inputs still break production. I built **Break It** for WeMakeDevs Night Shift — an overnight crew that finds hidden bugs, proves each one with a failing test, has **Tirion** fix the real code, and gates every Draft PR on **SonarQube Cloud**." |
-| **0:15–0:40** *(Architecture & Both Tools)* | Highlight Mermaid diagram in Tab 1 → briefly switch to Tab 2 (`sonarcloud.io` `break-it` `OK`, `86%+` coverage). | "It runs **Omega** to orchestrate the full loop: **Breaker** scans with four deterministic attack packs — bad input, silent failure, double-call races, and partial-failure boundaries — then **Fixer** calls headless **Tirion** inside an isolated git worktree using Omega Recipe 52. **Bailiff** verifies everything outside the worktree against seven gates, including Omega Recipe 59 and the unmodified **Sonar way** quality gate on SonarQube Cloud — which you see passing right here on `break-it` itself." |
-| **0:40–1:15** *(8.12h Run A Proof + Verified PRs)* | Show `night-shift-run-a-dec21.jsonl` lines 1 & 73 (`2026-12-21T16:34Z → 2026-12-22T00:41Z`, UTC + IST) → switch to Tab 3: **PR #3** (`decodeHtmlEntities`, `Checks: verify ✓`) and **PR #4** (`computeMediaDHashes`, `Checks: verify ✓`). | "Here is the real **8.12-hour unattended Run A** on `sagarrathi16/relay-hub` — nine hourly epochs, dual UTC and IST timestamps, 37 Tirion runs, zero human touches, and a valid 73-line SHA-256 hash-chained ledger. Break It pre-filtered 23 cleanup catches at zero LLM cost, sampled 27 suspects across all four packs, skipped 21 more safely, and opened two verified Draft PRs — never auto-merged: **PR #3** adds a runtime guard on `decodeHtmlEntities`, and **PR #4** stops swallowing `AbortError` and `TypeError` in `computeMediaDHashes`. Both passed CI and live SonarQube Cloud with **100% new-code coverage and zero issues**." |
-| **1:15–1:35** *(Gate Not Weakened)* | Click **PR #2** (`readRuntimeFile`) → show SonarCloud `ERROR` (`new_coverage=62.5% < 80%`) or `morning-report.html` quarantine line. | "More importantly, it refuses to cheat. **PR #2** passed all local tests and CI, yet **SonarQube Cloud** flagged **62.5% new-code coverage** against the 80% gate — so Bailiff quarantined it cleanly. Three more patches that broke existing tests never even left the local worktree." |
-| **1:35–2:20** *(LIVE Uncut Pull-the-Plug Test)* | Tab 5: PowerShell terminal (uncut!). Run the exact 2 commands below showing `lock_reclaimed` + `epoch_skipped_completed` + `WSL2` test pass. | "Now the pull-the-plug recovery test. Every step is checkpointed in `node:sqlite` WAL storage. I run a shift, simulate a dead owner PID crash, and run `resume`. Watch: Break It reclaims the stale lock, skips the already-completed epoch without repeating work, verifies the hash chain, and writes the report. This exact recovery suite also passes on Linux Node 22 in WSL2." |
-| **2:20–2:45** *(Nightly Judge Roast + Honest Wrap)* | Tab 4: `reports/morning-report.html` — scroll cleanly across KPI cards, Telemetry, Verified PRs, Refused/Quarantined, and Ledger Anchor. | "Every morning ends with the **Nightly Judge Roast** — generated straight from the immutable log. It tells you what broke, how long it actually worked versus waited, links every receipt and PR, and is honest about what went wrong — including noting when Vortex was unavailable on this org so it fell back to the SonarQube Cloud REST API, and flagging PR #4's catch tradeoff for human review. Zero auto-merges, zero bypass flags, ready for your morning coffee." |
+| **0:00–0:15** *(The Boring Chore)* | Tab 1: `break-it` README headline + *"Why Developers Hand This Chore Over Overnight"* table. | "Every developer has the same boring backlog chore we keep putting off: auditing a repo whose CI is already green for swallowed errors, unguarded inputs, and missing abort checks — writing a failing test for each one, fixing it, checking SonarQube coverage, and opening Draft PRs. **Break It** replaces that chore. You hand it off before you sleep and wake up to verified Draft PRs." |
+| **0:15–0:40** *(How You Hand It Over Safely)* | Highlight the 4-box Mermaid diagram in Tab 1 → switch to Tab 2 (`sonarcloud.io` `break-it` `OK`, `86.2%` coverage, `0` issues). | "Here's why you can actually leave it running unattended. **Omega** orchestrates the loop: **Breaker** scans four categories — bad input, silent failure, double-call races, and partial-failure writes — skips safe cleanup code automatically, and only keeps suspects that fail a real Vitest repro. **Fixer** sends each fix to headless **Tirion** inside an isolated git worktree using Omega Recipe 52. Then **Bailiff** verifies everything outside the worktree against seven gates, including Omega Recipe 59 and the unmodified **Sonar way** gate on **SonarQube Cloud** — shown passing right here on `break-it` with zero issues." |
+| **0:40–1:15** *(8.12h Unattended Run A)* | Show `night-shift-run-a-dec21.jsonl` lines 1 & 73 (`2026-12-21T16:34Z → 2026-12-22T00:41Z`, UTC + IST) → switch to Tab 3: **PR #3** (`decodeHtmlEntities`, `Checks: verify ✓`) and **PR #4** (`computeMediaDHashes`, `Checks: verify ✓`). | "Here is my real **8.12-hour unattended Run A** on `sagarrathi16/relay-hub` — nine hourly epochs, dual UTC and IST timestamps, 37 Tirion runs, zero human touches, and a valid 73-line SHA-256 hash-chained ledger. Instead of spamming noise, Break It pre-filtered 23 cleanup catches at zero LLM cost, sampled 27 suspects, skipped 21 safely, and left two clean Draft PRs on my desk — never auto-merged: **PR #3** guards `decodeHtmlEntities` against non-string inputs, and **PR #4** stops swallowing `AbortError` and `TypeError` in `computeMediaDHashes`. Both passed CI and live SonarQube Cloud with **100% new-code coverage and zero issues**." |
+| **1:15–1:35** *(No Alert Fatigue / Gate Not Weakened)* | Click **PR #2** (`readRuntimeFile`) → show SonarCloud `ERROR` (`new_coverage=62.5% < 80%`). | "The reason a real team would keep this running is what it refuses to bother you with. **PR #2** passed local tests and CI, yet **SonarQube Cloud** reported **62.5% new-code coverage** against the 80% gate — so Bailiff quarantined it cleanly. Three more patches that broke existing tests never even left the local worktree." |
+| **1:35–2:20** *(LIVE Uncut Pull-the-Plug Test)* | Tab 5: PowerShell terminal (uncut!). Paste the exact snippet below showing `lock_reclaimed` + `epoch_skipped_completed`. | "And if your laptop restarts or a process dies at 3 AM, you don't lose the night's work. Every step is checkpointed in `node:sqlite` WAL storage. I'll run a quick offline local demo repo here — Run A used live Tirion and SonarQube Cloud — simulate a dead owner PID lock, and run `resume`. Watch: Break It reclaims the stale lock, skips the completed epoch without repeating work, verifies the SHA-256 chain, and writes the report. This same recovery suite also passes on Linux Node 22 in WSL2." |
+| **2:20–2:45** *(2-Minute Morning Review)* | Tab 4: `reports/morning-report.html` — scroll cleanly across KPI cards, Telemetry, Verified PRs, Refused/Quarantined, and Ledger Anchor. | "Instead of a four-hour Friday audit, you read this **Morning Report** in two minutes over coffee — generated straight from the immutable log. It shows what got fixed, exact active versus wait time, every PR and receipt, what got quarantined, and stays honest about what didn't work — including falling back to the SonarQube Cloud REST API when Vortex was unavailable on our org, and flagging PR #4's catch tradeoff for human review. One boring chore, handled overnight, zero auto-merges." |
 
 ### Exact Commands to Paste During the 1:35–2:20 Live Clip (Verified `exit 0`, ~11s, Preserves `reports/morning-report.*`)
 ```powershell
@@ -80,10 +82,13 @@ Remove-Item -Recurse -Force $t
 ## 3. Social Media Drafts (Bonus 2 — Post BOTH Publicly Before `Dec 23 11:59 PM IST`)
 
 ### X (Twitter) Draft
-> Built **Break It** for the WeMakeDevs "Night Shift" hackathon using @SonarSource Tirion + SonarQube Cloud and @FutureAGI_ Omega (@WeMakeDevs).
+> Every developer puts off the same boring chore: auditing a green repo for swallowed errors, unguarded inputs, and missing abort checks — writing failing tests, fixing them, checking SonarQube, and opening Draft PRs.
 >
-> Green CI still hides swallowed errors and bad inputs. Break It ran **8.12h unattended** overnight on `relay-hub` (9/9 epochs, 0 auto-merges):
-> - 2 verified Draft PRs passing live SonarCloud (`100%` new-code cov, `0` issues)
+> For WeMakeDevs "Night Shift", I built **Break It** so you can hand that chore to an AI agent overnight using @SonarSource Tirion + SonarQube Cloud and @FutureAGI_ Omega (@WeMakeDevs).
+>
+> Real **8.12h unattended Run A** on `relay-hub` (9/9 epochs, 0 auto-merges):
+> - 23 safe cleanups skipped at 0 LLM cost; 21/27 sampled skipped cleanly
+> - 2 verified Draft PRs passing live SonarCloud (`100%` new cov, `0` issues)
 > - 1 PR blocked live by SonarCloud (`62.5% < 80%`)
 > - 3 broken patches quarantined locally
 > - Windows + WSL2 Node 22 pull-the-plug recovery verified
@@ -91,18 +96,25 @@ Remove-Item -Recurse -Force $t
 > Repo + raw logs + Morning Report: https://github.com/sagarrathi16/break-it
 
 ### LinkedIn Draft
-> For the **WeMakeDevs "Night Shift"** hackathon, I built **Break It** — an overnight repo hardener powered by **Sonar** (Tirion + SonarQube Cloud) and **Future AGI** (Omega).
+> Every developer has the same boring backlog chore they keep postponing: opening a repo whose CI is already green and hunting down swallowed errors, unguarded inputs, non-atomic file writes, and missing abort checks — writing a failing test for each one, fixing it without regressions, waiting on SonarQube, and opening clean Draft PRs.
 >
-> The problem: green CI builds still ship swallowed errors, unguarded inputs, and half-written files. Break It scans deterministically with 4 attack packs, proves bugs with a failing Vitest test first, hands patches to headless **Tirion** inside isolated git worktrees (Omega Recipe 52), and enforces a 7-gate **Bailiff** verifier (including Omega Recipe 59 and the unmodified Sonar way gate on SonarQube Cloud) before opening Draft PRs — never auto-merging.
+> For the **WeMakeDevs "Night Shift"** hackathon, I built **Break It** so developers can independently hand that chore over to an AI agent overnight — powered by **Sonar** (Tirion + SonarQube Cloud) and **Future AGI** (Omega).
+>
+> How it stays trustworthy while you sleep:
+> - Deterministic scan across 4 categories (auto-skips safe cleanup/predicate helpers at 0 LLM cost)
+> - Proves every real bug with a failing Vitest test first
+> - Patches via headless **Tirion** inside isolated git worktrees (Omega Recipe 52)
+> - Enforces 7 external **Bailiff** gates (including Omega Recipe 59 and the unmodified Sonar way gate on SonarQube Cloud)
+> - Opens Draft PRs only — never auto-merges — and generates a 2-minute honest Morning Report
 >
 > Real results from my **8.12-hour unattended Run A** on `sagarrathi16/relay-hub` (Dec 21–22, 2026):
 > - 9/9 hourly epochs completed with an intact 73-line SHA-256 hash-chained log (`valid: true` on both Windows and WSL2 Node 22)
+> - 23 cleanup catches pre-filtered at 0 LLM cost; 21/27 sampled suspects skipped safely
 > - 2 verified Draft PRs passing CI + SonarCloud `OK` (`100%` new-code coverage, `0` issues)
 > - 1 Draft PR blocked live by SonarCloud (`62.5% < 80%` new-code coverage)
 > - 3 patches quarantined locally before push
-> - 23 cleanup catches pre-filtered at 0 LLM cost; 21/27 sampled suspects skipped safely
 >
-> Repo, raw logs, Nightly Judge Roast, and live demo: https://github.com/sagarrathi16/break-it
+> Repo, raw logs, Morning Report, and demo: https://github.com/sagarrathi16/break-it
 >
 > Thanks to Sonar, Future AGI, and WeMakeDevs for hosting Night Shift!
 
