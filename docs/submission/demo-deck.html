@@ -3,303 +3,590 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Break It Demo Deck (2:45)</title>
+  <title>Break It · Night Shift Demo Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #0b0e14;
-      --surface: #131823;
-      --surface-2: #192030;
-      --border: #263044;
-      --text: #eef1f7;
-      --muted: #93a1b8;
-      --green: #4ade80;
-      --green-bg: rgba(74, 222, 128, 0.12);
-      --amber: #fbbf24;
-      --amber-bg: rgba(251, 191, 36, 0.12);
-      --red: #f87171;
-      --red-bg: rgba(248, 113, 113, 0.12);
-      --blue: #60a5fa;
-      --blue-bg: rgba(96, 165, 250, 0.12);
+      --paper: #F6F4EC;
+      --paper-card: #FFFFFF;
+      --line: #E0DCD1;
+      --ink: #111110;
+      --mute: #66625A;
+      --night: #0E0E0D;
+      --night-card: #191917;
+      --nline: #2B2A27;
+      --nmute: #9C978C;
+      --lime: #D5F74A;
+      --green: #16A34A;
+      --green-dark: #4ADE80;
+      --red: #DC2626;
+      --red-dark: #F87171;
+      --amber: #D97706;
     }
-    * { box-sizing: border-box; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      margin: 0; height: 100%; overflow: hidden;
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: radial-gradient(circle at 80% 0%, #162038 0%, var(--bg) 52%);
-      color: var(--text);
+      height: 100%; overflow: hidden;
+      background: #0b0b0a;
+      font-family: "Geist", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      transition: background 0.45s ease;
     }
-    .deck { height: 100vh; width: 100vw; position: relative; }
+
+    .mono { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-style: italic; letter-spacing: -0.015em; }
+
+    /* Scaled 1920x1080 blueprint stage */
+    #stage {
+      position: absolute; left: 50%; top: 50%;
+      width: 1920px; height: 1080px;
+      transform-origin: center;
+      overflow: hidden;
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(#8FA9CC42 1.5px, transparent 1.5px),
+        linear-gradient(90deg, #8FA9CC42 1.5px, transparent 1.5px);
+      background-size: 48px 48px;
+      transition: background-color 0.45s ease;
+    }
+    #stage.theme-dark {
+      background-color: var(--night);
+      background-image:
+        linear-gradient(#ffffff12 1.5px, transparent 1.5px),
+        linear-gradient(90deg, #ffffff12 1.5px, transparent 1.5px);
+      color: var(--paper);
+    }
+    #stage.theme-lime {
+      background-color: var(--lime);
+      background-image:
+        linear-gradient(#11111014 1.5px, transparent 1.5px),
+        linear-gradient(90deg, #11111014 1.5px, transparent 1.5px);
+      color: var(--ink);
+    }
+
+    /* Persistent top bar */
+    #chrome-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 108px;
+      padding: 0 112px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand-tile {
+      width: 54px; height: 54px; border-radius: 14px;
+      background: var(--ink); color: var(--lime);
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 28px; letter-spacing: -0.04em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    }
+    .theme-dark .brand-tile { background: var(--lime); color: var(--ink); }
+    .brand-name { font-size: 25px; font-weight: 600; letter-spacing: -0.025em; }
+
+    .acts {
+      display: flex; align-items: center; gap: 6px; padding: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(10px);
+    }
+    .theme-dark .acts { border-color: var(--nline); background: rgba(25, 25, 23, 0.8); }
+    .theme-lime .acts { border-color: rgba(17, 17, 16, 0.18); background: rgba(255, 255, 255, 0.48); }
+    .actbtn {
+      padding: 10px 22px; border-radius: 999px;
+      font-size: 20px; font-weight: 500;
+      color: var(--mute); border: none; background: transparent;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .theme-dark .actbtn { color: var(--nmute); }
+    .theme-lime .actbtn { color: #2b2c22; }
+    .actbtn.active { background: var(--ink); color: var(--paper); }
+    .theme-dark .actbtn.active { background: var(--lime); color: var(--ink); }
+
+    .top-right { display: flex; align-items: center; gap: 18px; }
+    .counter { font-family: "Geist Mono", monospace; font-size: 21px; color: var(--mute); }
+    .theme-dark .counter { color: var(--nmute); }
+    .theme-lime .counter { color: #2b2c22; }
+    .badge-chip {
+      padding: 11px 24px; border-radius: 999px;
+      background: var(--ink); color: var(--paper);
+      font-size: 20px; font-weight: 500;
+    }
+    .theme-dark .badge-chip { background: var(--paper); color: var(--ink); }
+
+    /* Persistent bottom bar */
+    #chrome-bottom {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 84px;
+      padding: 0 112px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 30;
+      color: var(--mute);
+    }
+    .theme-dark #chrome-bottom { color: var(--nmute); }
+    .theme-lime #chrome-bottom { color: #2b2c22; }
+    .progress-rail {
+      position: absolute; top: 0; left: 112px; right: 112px; height: 3px;
+      border-radius: 999px; background: var(--line); overflow: hidden;
+    }
+    .theme-dark .progress-rail { background: var(--nline); }
+    .theme-lime .progress-rail { background: rgba(17, 17, 16, 0.16); }
+    #bar {
+      height: 100%; width: 20%;
+      background: var(--ink);
+      transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .theme-dark #bar { background: var(--lime); }
+    .ftitle {
+      font-family: "Geist Mono", monospace;
+      font-size: 20px; text-transform: uppercase; letter-spacing: 0.12em;
+    }
+    .nav-keys { display: flex; align-items: center; gap: 10px; }
+    .kbd {
+      width: 44px; height: 44px; border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.7);
+      font-family: "Geist Mono", monospace; font-size: 22px;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; color: inherit; transition: all 0.18s ease;
+    }
+    .theme-dark .kbd { border-color: var(--nline); background: rgba(25, 25, 23, 0.85); }
+    .theme-lime .kbd { border-color: rgba(17, 17, 16, 0.22); background: rgba(255, 255, 255, 0.5); }
+    .kbd:hover { transform: translateY(-1px); background: #fff; }
+    .theme-dark .kbd:hover { background: #262622; }
+    .hide-nav .nav-keys { opacity: 0; pointer-events: none; }
+
+    /* Slides */
     .slide {
       position: absolute; inset: 0;
-      display: none; flex-direction: column; justify-content: center;
-      padding: 64px 88px 80px;
-      animation: fade 180ms ease-out;
+      padding: 146px 112px 116px;
+      display: flex; flex-direction: column;
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.4s ease, visibility 0.4s;
     }
-    .slide.active { display: flex; }
-    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-    .eyebrow {
-      font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
-      color: var(--amber); font-weight: 700; margin-bottom: 14px;
+    .slide.active { opacity: 1; visibility: visible; }
+
+    .rv {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.65s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
     }
-    h1 { font-size: clamp(44px, 5vw, 72px); line-height: 1.06; margin: 0 0 22px; letter-spacing: -0.025em; }
-    h2 { font-size: clamp(32px, 3.6vw, 50px); line-height: 1.12; margin: 0 0 26px; letter-spacing: -0.02em; }
-    p.lead { font-size: clamp(19px, 1.8vw, 24px); color: var(--muted); line-height: 1.5; max-width: 980px; margin: 0; }
-    .accent { color: var(--green); }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 28px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 24px 26px;
-    }
-    .card.good { border-color: rgba(74, 222, 128, 0.35); background: linear-gradient(180deg, rgba(74, 222, 128, 0.06), var(--surface)); }
-    .card.warn { border-color: rgba(251, 191, 36, 0.35); }
-    .card.bad { border-color: rgba(248, 113, 113, 0.35); background: linear-gradient(180deg, rgba(248, 113, 113, 0.05), var(--surface)); }
-    .card h3 { margin: 0 0 10px; font-size: 20px; }
-    .card ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 17px; line-height: 1.65; }
-    .kpi { font-size: 46px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; margin-bottom: 6px; }
-    .kpi-label { font-size: 15px; color: var(--muted); font-weight: 600; }
-    .kpi.green { color: var(--green); }
-    .kpi.amber { color: var(--amber); }
-    .kpi.red { color: var(--red); }
-    .kpi.blue { color: var(--blue); }
+    .slide.active .rv { opacity: 1; transform: none; }
+    .d1 { transition-delay: 70ms; }
+    .d2 { transition-delay: 140ms; }
+    .d3 { transition-delay: 210ms; }
+    .d4 { transition-delay: 280ms; }
+
+    /* Reusable typography & components */
     .pill {
-      display: inline-block; padding: 5px 12px; border-radius: 999px;
-      font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+      display: inline-flex; align-items: center; gap: 11px;
+      width: fit-content; white-space: nowrap;
+      padding: 10px 22px; border-radius: 999px;
+      border: 1px solid var(--line); background: #fff;
+      font-family: "Geist Mono", monospace; font-size: 20px;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--ink);
     }
-    .pill.green { background: var(--green-bg); color: var(--green); }
-    .pill.amber { background: var(--amber-bg); color: var(--amber); }
-    .pill.red { background: var(--red-bg); color: var(--red); }
-    .pill.blue { background: var(--blue-bg); color: var(--blue); }
+    .theme-dark .pill { border-color: var(--nline); background: var(--night-card); color: var(--paper); }
+    .pill.lime { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+    .pill.ink { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #2BB56B;
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse { 50% { opacity: 0.4; } }
+
+    .lbl {
+      font-family: "Geist Mono", monospace; font-size: 19px;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--mute);
+    }
+    .theme-dark .lbl { color: var(--nmute); }
+    .card.ink-card .lbl { color: #b5b0a5; }
+
+    .h1-hero {
+      font-size: 124px; font-weight: 600;
+      letter-spacing: -0.058em; line-height: 0.9;
+      margin-top: 28px;
+    }
+    .h2 {
+      font-size: 80px; font-weight: 600;
+      letter-spacing: -0.048em; line-height: 0.95;
+      margin-top: 18px;
+    }
+    .lead {
+      font-size: 29px; line-height: 1.42; color: var(--mute);
+      margin-top: 24px; max-width: 1420px;
+    }
+    .theme-dark .lead { color: var(--nmute); }
+    .theme-lime .lead { color: #2b2c22; }
+    .lead strong { color: var(--ink); font-weight: 600; }
+    .theme-dark .lead strong { color: var(--paper); }
+
+    .card {
+      border-radius: 28px;
+      border: 1px solid var(--line);
+      background: var(--paper-card);
+      padding: 34px 36px;
+    }
+    .theme-dark .card {
+      border-color: var(--nline);
+      background: var(--night-card);
+    }
+    .card.lime-card {
+      background: var(--lime); border-color: #c2e536; color: var(--ink);
+      transform: rotate(1.1deg);
+      box-shadow: 0 22px 50px -22px rgba(17, 17, 16, 0.25);
+    }
+    .card.ink-card {
+      background: var(--ink); border-color: var(--ink); color: var(--paper);
+    }
+    .card.lime-border {
+      border-color: rgba(213, 247, 74, 0.55);
+      background: linear-gradient(180deg, rgba(213, 247, 74, 0.08), var(--night-card));
+    }
+    .card.red-border {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: linear-gradient(180deg, rgba(248, 113, 113, 0.09), var(--night-card));
+    }
+
+    .big-num {
+      font-size: 92px; font-weight: 600;
+      letter-spacing: -0.06em; line-height: 1;
+      margin-top: 14px;
+    }
+    .mt-auto { margin-top: auto; }
+
+    /* Flow row */
     .flow {
-      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
-      align-items: stretch; gap: 12px; margin-top: 26px;
+      display: grid;
+      grid-template-columns: 1fr 42px 1fr 42px 1fr 42px 1fr;
+      gap: 0; align-items: stretch;
+      margin-top: 44px;
     }
-    .arrow { display: flex; align-items: center; color: var(--muted); font-size: 28px; font-weight: 700; }
-    .step-num { font-size: 13px; color: var(--blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
-    .step-desc { color: var(--muted); font-size: 15.5px; line-height: 1.5; margin-top: 8px; }
-    .bar-row { display: grid; grid-template-columns: 280px 1fr 110px; align-items: center; gap: 18px; margin: 14px 0; }
-    .bar-label { font-size: 16px; font-weight: 600; }
-    .bar-sub { display: block; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 2px; }
-    .track { height: 22px; background: var(--surface-2); border-radius: 999px; position: relative; overflow: hidden; border: 1px solid var(--border); }
-    .fill { height: 100%; border-radius: 999px; }
-    .fill.ok { background: linear-gradient(90deg, #22c55e, #4ade80); }
-    .fill.err { background: linear-gradient(90deg, #dc2626, #f87171); }
-    .threshold { position: absolute; left: 80%; top: 0; bottom: 0; width: 2px; background: #fbbf24; }
-    .bar-val { font-size: 16px; font-weight: 800; text-align: right; }
-    .tag-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-    .checkpoint-row {
-      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
-      align-items: center; gap: 12px; margin-top: 30px;
+    .flow-arrow {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; color: var(--nmute); font-family: "Geist Mono", monospace;
     }
-    .cp {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px; text-align: center;
+    .step-num {
+      font-family: "Geist Mono", monospace; font-size: 19px;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--lime); margin-bottom: 14px;
     }
-    .cp.done { border-color: rgba(74, 222, 128, 0.5); background: var(--green-bg); }
-    .cp.crash { border-color: rgba(248, 113, 113, 0.6); background: var(--red-bg); }
-    .cp.resume { border-color: rgba(96, 165, 250, 0.55); background: var(--blue-bg); }
-    .cp strong { display: block; font-size: 18px; margin-bottom: 6px; }
-    .cp span { font-size: 14px; color: var(--muted); }
-    .footer {
-      position: fixed; left: 88px; right: 88px; bottom: 26px;
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 13px; color: var(--muted);
+    .step-title { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 12px; }
+    .step-body { font-size: 22px; line-height: 1.48; color: var(--nmute); }
+    .step-tag {
+      display: inline-block; margin-top: 22px;
+      font-family: "Geist Mono", monospace; font-size: 17px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--nline); color: var(--paper);
     }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
-    .hint { color: #64748b; }
-    .hide-hint .hint { visibility: hidden; }
+
+    /* Coverage bar chart */
+    .bar-list { display: flex; flex-direction: column; gap: 24px; margin-top: 26px; }
+    .bar-row {
+      display: grid; grid-template-columns: 430px 1fr 165px;
+      align-items: center; gap: 28px;
+    }
+    .bar-title { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+    .bar-meta { font-family: "Geist Mono", monospace; font-size: 17px; color: var(--mute); margin-top: 4px; }
+    .bar-track {
+      position: relative; height: 28px; border-radius: 999px;
+      background: #ECE9DF; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px; width: 0;
+      transition: width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s;
+    }
+    .slide.active .bar-fill.full { width: 100%; background: var(--ink); }
+    .slide.active .bar-fill.lime-fill { width: 100%; background: var(--lime); border: 1px solid #11111022; }
+    .slide.active .bar-fill.blocked { width: 62.5%; background: var(--red); }
+    .gate-line {
+      position: absolute; left: 80%; top: -4px; bottom: -4px;
+      width: 3px; background: var(--amber);
+    }
+    .bar-stat { font-family: "Geist Mono", monospace; font-size: 24px; font-weight: 600; text-align: right; }
+
+    /* List style */
+    .clean-list { list-style: none; display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+    .clean-list li {
+      display: flex; align-items: flex-start; gap: 14px;
+      font-size: 25px; line-height: 1.4;
+    }
+    .bullet {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--ink); margin-top: 13px; flex-shrink: 0;
+    }
+    .ink-card .bullet { background: var(--lime); }
+
+    .mini-log {
+      margin-top: 32px; border-radius: 22px;
+      background: #141412; border: 1px solid var(--nline);
+      padding: 24px 32px;
+      font-family: "Geist Mono", monospace; font-size: 21px; line-height: 1.7;
+    }
+    .log-ok { color: var(--lime); }
+    .log-dim { color: var(--nmute); }
+    .log-err { color: var(--red-dark); }
   </style>
 </head>
 <body>
-  <div class="deck">
+  <div id="stage">
 
-    <!-- Slide 1: The Boring Chore -->
-    <section class="slide active">
-      <div class="eyebrow">WeMakeDevs Night Shift · 2026</div>
-      <h1>Hand the boring audit chore<br/>to an AI agent <span class="accent">overnight.</span></h1>
-      <p class="lead">CI is green, yet swallowed errors, unguarded inputs, and missing abort checks sit in the backlog forever. <strong>Break It</strong> checks them while you sleep and leaves verified Draft PRs waiting by 9 AM.</p>
-      <div class="grid-2">
-        <div class="card bad">
-          <h3>Manual Friday Chore (Put Off Forever)</h3>
-          <ul>
-            <li>Grep for <span class="mono">catch {}</span>, unguarded parsers, missing <span class="mono">AbortSignal</span></li>
-            <li>Write a failing Vitest repro to prove the bug is real</li>
-            <li>Patch, rebuild, run full suite without breaking callers</li>
-            <li>Wait on CI + SonarQube Cloud coverage gates</li>
-          </ul>
-        </div>
-        <div class="card good">
-          <h3>Break It Overnight (Zero Auto-Merges)</h3>
-          <ul>
-            <li>Deterministic 0-LLM scan skips safe cleanup helpers</li>
-            <li>Proves real bugs with failing Vitest repro first</li>
-            <li><strong>Tirion</strong> patches in isolated worktrees via <strong>Omega</strong></li>
-            <li>Blocks anything below unmodified <strong>Sonar way</strong> (80% cov)</li>
-          </ul>
-        </div>
+    <!-- Top Persistent Chrome -->
+    <header id="chrome-top">
+      <div class="brand">
+        <div class="brand-tile">B</div>
+        <div class="brand-name">Break It</div>
       </div>
-      <div class="tag-row">
-        <span class="pill blue">Sonar Tirion 0.5.0.983</span>
-        <span class="pill green">SonarQube Cloud (Sonar way)</span>
-        <span class="pill amber">Future AGI Omega 1.4.2</span>
+      <nav class="acts" id="acts">
+        <button class="actbtn" data-go="0">The Chore</button>
+        <button class="actbtn" data-go="1">Pipeline</button>
+        <button class="actbtn" data-go="2">Run A</button>
+        <button class="actbtn" data-go="3">Recovery</button>
+        <button class="actbtn" data-go="4">Morning</button>
+      </nav>
+      <div class="top-right">
+        <div class="counter"><span id="cur">01</span> / <span id="tot">05</span></div>
+        <div class="badge-chip">Night Shift</div>
       </div>
-    </section>
+    </header>
 
-    <!-- Slide 2: Architecture -->
-    <section class="slide">
-      <div class="eyebrow">How You Hand It Over Safely</div>
-      <h2>One overnight loop. Seven independent gates.</h2>
-      <p class="lead">Omega orchestrates headless Tirion inside isolated git worktrees. Bailiff verifies every patch from outside the worktree before any Draft PR is opened.</p>
-      <div class="flow">
-        <div class="card">
-          <div class="step-num">Step 1 · Breaker</div>
-          <h3>Find &amp; Prove</h3>
-          <div class="step-desc">4 packs: bad input, silent failure, race/abort, partial writes. Auto-skips safe helpers. Keeps only suspects that fail a real Vitest repro.</div>
-        </div>
-        <div class="arrow">→</div>
-        <div class="card">
-          <div class="step-num">Step 2 · Fixer</div>
-          <h3>Tirion Patches</h3>
-          <div class="step-desc">Omega Recipe 52 runs headless <span class="mono">tirion --prompt</span> inside an isolated branch worktree with secrets stripped and fail-on-ask enabled.</div>
-        </div>
-        <div class="arrow">→</div>
-        <div class="card warn">
-          <div class="step-num">Step 3 · Bailiff</div>
-          <h3>7 Hard Gates</h3>
-          <div class="step-desc">Protected paths, anti-cheat AST, build, full Vitest delta, repro re-test, live <strong>SonarQube Cloud</strong>, and Omega Recipe 59 receipt.</div>
-        </div>
-        <div class="arrow">→</div>
-        <div class="card good">
-          <div class="step-num">Step 4 · Clerk</div>
-          <h3>Morning Desk</h3>
-          <div class="step-desc">Draft PRs only (never auto-merged) plus a 2-minute Morning Report generated straight from the SHA-256 ledger.</div>
-        </div>
+    <!-- Bottom Persistent Chrome -->
+    <footer id="chrome-bottom">
+      <div class="progress-rail"><div id="bar"></div></div>
+      <div class="ftitle" id="ftitle">The Boring Chore</div>
+      <div class="nav-keys">
+        <button class="kbd" id="prev" aria-label="Previous slide">←</button>
+        <button class="kbd" id="next" aria-label="Next slide">→</button>
       </div>
-      <div class="tag-row">
-        <span class="pill green">break-it main: Sonar OK · 86.2% cov · 0 bugs · 0 smells</span>
-        <span class="pill amber">Vortex unavailable on free org → honest REST API fallback</span>
-      </div>
-    </section>
+    </footer>
 
-    <!-- Slide 3: Real 8.12h Run A Results -->
-    <section class="slide">
-      <div class="eyebrow">Real Unattended Proof · sagarrathi16/relay-hub</div>
-      <h2>8.12 hours unattended. Zero fake passes.</h2>
-      <div class="grid-4">
-        <div class="card"><div class="kpi blue">8.12h</div><div class="kpi-label">9/9 hourly epochs (0 touches)</div></div>
-        <div class="card good"><div class="kpi green">2</div><div class="kpi-label">Verified Draft PRs (100% cov)</div></div>
-        <div class="card bad"><div class="kpi red">1 + 3</div><div class="kpi-label">Blocked by Sonar + local gates</div></div>
-        <div class="card"><div class="kpi amber">23 + 21</div><div class="kpi-label">Pre-filtered + skipped safely</div></div>
-      </div>
-      <div class="card" style="margin-top: 24px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <strong style="font-size:18px;">Live SonarQube Cloud <span class="mono">new_coverage</span> Gate (yellow line = 80% minimum)</strong>
-          <span class="pill blue">Ledger valid · 73 lines · tail=77cd3ea472de2ee5</span>
+    <!-- SLIDE 1: Paper Grid — The Boring Chore -->
+    <section class="slide active" data-theme="paper" data-title="The Boring Chore">
+      <div class="rv pill"><span class="dot"></span>WeMakeDevs Night Shift · 2026</div>
+      <h1 class="rv d1 h1-hero">Auditing green repos<br/><span class="serif">is boring. Hand it off.</span></h1>
+      <p class="rv d2 lead">CI passes while swallowed errors, unguarded inputs, and missing abort checks sit in the backlog forever. <strong>Break It</strong> takes over that chore overnight and leaves verified Draft PRs waiting by 9 AM.</p>
+      <div class="mt-auto" style="display:grid; grid-template-columns:1fr 1fr 1.35fr; gap:22px;">
+        <div class="rv d3 card">
+          <div class="lbl">Unattended Run A</div>
+          <div class="big-num">8.12h</div>
+          <div style="font-size:21px; color:var(--mute); margin-top:10px;">9/9 hourly epochs · 0 human touches</div>
         </div>
-        <div class="bar-row">
-          <div class="bar-label">PR #3 · decodeHtmlEntities<span class="bar-sub">bad-input · 0 issues · verified</span></div>
-          <div class="track"><div class="fill ok" style="width:100%;"></div><div class="threshold"></div></div>
-          <div class="bar-val" style="color:var(--green);">100% OK</div>
+        <div class="rv d3 card">
+          <div class="lbl">Auto-Merged PRs</div>
+          <div class="big-num">0</div>
+          <div style="font-size:21px; color:var(--mute); margin-top:10px;">Draft PRs only · human stays in control</div>
         </div>
-        <div class="bar-row">
-          <div class="bar-label">PR #4 · computeMediaDHashes<span class="bar-sub">silent-failure · 0 issues · verified</span></div>
-          <div class="track"><div class="fill ok" style="width:100%;"></div><div class="threshold"></div></div>
-          <div class="bar-val" style="color:var(--green);">100% OK</div>
-        </div>
-        <div class="bar-row">
-          <div class="bar-label">PR #2 · readRuntimeFile<span class="bar-sub">CI passed, Sonar blocked · quarantined</span></div>
-          <div class="track"><div class="fill err" style="width:62.5%;"></div><div class="threshold"></div></div>
-          <div class="bar-val" style="color:var(--red);">62.5% NO</div>
+        <div class="rv d4 card lime-card">
+          <div class="lbl" style="color:#2b2c22;">Live Verified Output</div>
+          <div class="big-num">2 PRs</div>
+          <div style="font-size:22px; color:#1c1d18; margin-top:10px; font-weight:500;">100% SonarCloud new-code cov · 0 issues · 1 blocked at 62.5%</div>
         </div>
       </div>
     </section>
 
-    <!-- Slide 4: Pull-the-Plug Recovery -->
-    <section class="slide">
-      <div class="eyebrow">Crash-Safe Overnight Operations</div>
-      <h2>If a process dies at 3 AM, nothing restarts from zero.</h2>
-      <p class="lead">Every epoch and step commits to <span class="mono">node:sqlite</span> WAL storage with an append-only SHA-256 ledger. Verified on both native Windows and Linux Node v22.18.0 (WSL2).</p>
-      <div class="checkpoint-row">
-        <div class="cp done"><strong>1. Epoch Runs</strong><span>Checkpointed to SQLite + JSONL</span></div>
-        <div class="arrow">→</div>
-        <div class="cp crash"><strong>2. Process Killed</strong><span>Stale dead-PID lock left behind</span></div>
-        <div class="arrow">→</div>
-        <div class="cp resume"><strong>3. <span class="mono">resume</span> Called</strong><span><span class="mono">lock_reclaimed</span> (dead PID)</span></div>
-        <div class="arrow">→</div>
-        <div class="cp done"><strong>4. Continues Cleanly</strong><span><span class="mono">epoch_skipped_completed</span> · 0 repeats</span></div>
-      </div>
-      <div class="grid-2">
+    <!-- SLIDE 2: Night Charcoal Grid — How It Works -->
+    <section class="slide" data-theme="dark" data-title="How You Hand It Over Safely">
+      <div class="rv pill lime">Safe Overnight Architecture</div>
+      <h2 class="rv d1 h2">One overnight loop.<br/><span class="serif">Seven independent gates.</span></h2>
+      <p class="rv d2 lead"><strong>Omega</strong> orchestrates headless <strong>Tirion</strong> inside isolated git worktrees. <strong>Bailiff</strong> checks every patch from outside the worktree before anything touches GitHub.</p>
+      <div class="rv d3 flow">
         <div class="card">
-          <h3>Zero Duplicate Side Effects</h3>
-          <ul>
-            <li>Deterministic branch names + <span class="mono">push_intent</span> table</li>
-            <li>Adopts existing pushed branch / PR instead of duplicating</li>
+          <div class="step-num">01 · Breaker</div>
+          <div class="step-title">Find &amp; Prove</div>
+          <div class="step-body">Scans 4 packs (bad input, silent failure, race/abort, partial writes). Auto-skips safe cleanup helpers and keeps only real failing Vitest repros.</div>
+          <span class="step-tag">0-LLM scan</span>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card">
+          <div class="step-num">02 · Fixer</div>
+          <div class="step-title">Tirion Patches</div>
+          <div class="step-body">Omega Recipe 52 runs headless <span class="mono">tirion --prompt</span> in an isolated branch worktree with secrets stripped and fail-on-ask enabled.</div>
+          <span class="step-tag">Tirion 0.5.0</span>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card lime-border">
+          <div class="step-num">03 · Bailiff</div>
+          <div class="step-title">7 Hard Gates</div>
+          <div class="step-body">Protected paths, anti-cheat AST, worktree build, full Vitest delta, repro re-test, live <strong>Sonar way</strong> gate, and Omega Recipe 59.</div>
+          <span class="step-tag" style="border-color:rgba(213,247,74,0.45); color:var(--lime);">Unmodified Gate</span>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card">
+          <div class="step-num">04 · Clerk</div>
+          <div class="step-title">Morning Desk</div>
+          <div class="step-body">Draft PRs only plus a 2-minute Morning Report generated straight from the immutable SHA-256 hash-chained log.</div>
+          <span class="step-tag">Honest Report</span>
+        </div>
+      </div>
+      <div class="rv d4 mt-auto" style="display:flex; gap:14px; flex-wrap:wrap;">
+        <span class="pill" style="border-color:rgba(74,222,128,0.45); color:var(--green-dark);">break-it main: Sonar OK · 86.2% cov · 0 bugs · 0 smells</span>
+        <span class="pill" style="color:var(--nmute);">Vortex unavailable on free org → honest REST API fallback</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: Paper Grid — Real 8.12h Run A Proof -->
+    <section class="slide" data-theme="paper" data-title="8.12h Unattended Run A · relay-hub">
+      <div class="rv pill"><span class="dot"></span>sagarrathi16/relay-hub · Base eeb73247</div>
+      <h2 class="rv d1 h2">What happened while <span class="serif">I slept.</span></h2>
+      <div class="rv d2" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:20px; margin-top:34px;">
+        <div class="card" style="padding:26px 30px;">
+          <div class="lbl">Tirion Calls</div>
+          <div class="big-num" style="font-size:74px;">37</div>
+          <div style="font-size:19px; color:var(--mute); margin-top:8px;">30.0m active · 456.8m wait</div>
+        </div>
+        <div class="card" style="padding:26px 30px;">
+          <div class="lbl">Noise Skipped</div>
+          <div class="big-num" style="font-size:74px;">23+21</div>
+          <div style="font-size:19px; color:var(--mute); margin-top:8px;">Pre-filtered + repro skipped</div>
+        </div>
+        <div class="card" style="padding:26px 30px; background:var(--ink); color:var(--paper); border-color:var(--ink);">
+          <div class="lbl" style="color:#b5b0a5;">Verified Draft PRs</div>
+          <div class="big-num" style="font-size:74px; color:var(--lime);">2</div>
+          <div style="font-size:19px; color:#d5d1c6; margin-top:8px;">Passed CI + Sonar way OK</div>
+        </div>
+        <div class="card" style="padding:26px 30px;">
+          <div class="lbl">Blocked / Refused</div>
+          <div class="big-num" style="font-size:74px; color:var(--red);">1+3</div>
+          <div style="font-size:19px; color:var(--mute); margin-top:8px;">1 Sonar ERROR · 3 local fails</div>
+        </div>
+      </div>
+
+      <div class="rv d3 card mt-auto" style="padding:32px 38px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="lbl" style="color:var(--ink); font-weight:600;">Live SonarQube Cloud new_coverage Gate (amber line = 80% minimum)</div>
+          <span class="mono" style="font-size:18px; color:var(--mute);">73 lines · valid · tail=77cd3ea472de2ee5</span>
+        </div>
+        <div class="bar-list">
+          <div class="bar-row">
+            <div><div class="bar-title">PR #3 · decodeHtmlEntities</div><div class="bar-meta">bad-input · 0 issues · verified</div></div>
+            <div class="bar-track"><div class="bar-fill full"></div><div class="gate-line"></div></div>
+            <div class="bar-stat" style="color:var(--green);">100% OK</div>
+          </div>
+          <div class="bar-row">
+            <div><div class="bar-title">PR #4 · computeMediaDHashes</div><div class="bar-meta">silent-failure · 0 issues · verified</div></div>
+            <div class="bar-track"><div class="bar-fill lime-fill"></div><div class="gate-line"></div></div>
+            <div class="bar-stat" style="color:var(--green);">100% OK</div>
+          </div>
+          <div class="bar-row">
+            <div><div class="bar-title">PR #2 · readRuntimeFile</div><div class="bar-meta">CI passed · Sonar blocked · quarantined</div></div>
+            <div class="bar-track"><div class="bar-fill blocked"></div><div class="gate-line"></div></div>
+            <div class="bar-stat" style="color:var(--red);">62.5% NO</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: Night Charcoal Grid — Pull-the-Plug Recovery -->
+    <section class="slide" data-theme="dark" data-title="Pull-the-Plug Recovery">
+      <div class="rv pill lime">Crash-Safe Operations</div>
+      <h2 class="rv d1 h2">Process dies at 3 AM?<br/><span class="serif">Nothing starts over.</span></h2>
+      <p class="rv d2 lead">Every epoch commits to <span class="mono">node:sqlite</span> WAL storage plus an append-only SHA-256 chain. Reclaiming a dead-PID lock skips completed work cleanly.</p>
+      <div class="rv d3 flow" style="margin-top:38px;">
+        <div class="card">
+          <div class="step-num">01 · Saved</div>
+          <div class="step-title">Epoch Done</div>
+          <div class="step-body">SQLite WAL checkpoint and hash-chained JSONL entry flushed safely.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card red-border">
+          <div class="step-num" style="color:var(--red-dark);">02 · Crash</div>
+          <div class="step-title">Hard Killed</div>
+          <div class="step-body">Stale <span class="mono">coordinator.lock</span> left behind with dead owner PID.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card lime-border">
+          <div class="step-num">03 · Resume</div>
+          <div class="step-title">Lock Reclaimed</div>
+          <div class="step-body">Dead PID detected, lock reclaimed safely, ledger chain re-verified.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="card">
+          <div class="step-num" style="color:var(--green-dark);">04 · Clean</div>
+          <div class="step-title">Zero Repeats</div>
+          <div class="step-body">Completed epoch skipped; <span class="mono">push_intent</span> adopts any existing PR.</div>
+        </div>
+      </div>
+      <div class="rv d4 mini-log">
+        <div class="log-dim">$ node dist/cli/main.js resume --run-id runb-demo --epochs 1</div>
+        <div class="log-err">Reclaiming stale lock (dead PID 999999)</div>
+        <div class="log-ok">{"event":"epoch_skipped_completed","epochKey":"break-it-nightly::runb-demo::epoch-00"}</div>
+        <div class="log-dim">Verified cross-platform: Windows taskkill /T /F  ·  WSL2 Linux Node v22.18.0 (12/12 passed)</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: Electric Lime Closing Poster -->
+    <section class="slide" data-theme="lime" data-title="Two-Minute Morning Review">
+      <div class="rv pill ink">Morning Coffee Review</div>
+      <h1 class="rv d1 h1-hero" style="font-size:116px; margin-top:26px;">One boring chore.<br/><span class="serif">Done by 9 AM.</span></h1>
+      <div class="mt-auto" style="display:grid; grid-template-columns:1.15fr 1fr; gap:26px;">
+        <div class="rv d2 card" style="border-color:rgba(17,17,16,0.12); padding:38px 42px;">
+          <div class="lbl">Why a Real Team Keeps It Running</div>
+          <ul class="clean-list">
+            <li><span class="bullet"></span>Draft PRs only, never auto-merged to <span class="mono">main</span></li>
+            <li><span class="bullet"></span>Honest active (30.0m) vs scheduled wait (456.8m) split</li>
+            <li><span class="bullet"></span>Lists real caveats plainly, including PR #4 catch tradeoff</li>
+            <li><span class="bullet"></span>Zero bypass flags, zero secrets, Rule 09 separated logs</li>
           </ul>
         </div>
-        <div class="card">
-          <h3>Cross-Platform Tested</h3>
-          <ul>
-            <li>Windows <span class="mono">taskkill /T /F</span> &amp; POSIX process-group kill</li>
-            <li>WSL2 Ubuntu Node <span class="mono">v22.18.0</span>: 12/12 recovery tests passed</li>
+        <div class="rv d3 card ink-card" style="padding:38px 42px;">
+          <div class="lbl">Try It In 5 Minutes</div>
+          <ul class="clean-list">
+            <li><span class="bullet"></span><span class="mono">github.com/sagarrathi16/break-it</span></li>
+            <li><span class="bullet"></span><span class="mono">npm ci &amp;&amp; npm run build</span></li>
+            <li><span class="bullet"></span><span class="mono">npm run test:self-check</span> (31/31 blocked)</li>
+            <li><span class="bullet"></span>Offline pull-the-plug test uses zero API tokens</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- Slide 5: Honest Morning Wrap -->
-    <section class="slide">
-      <div class="eyebrow">Morning Coffee Review</div>
-      <h2>One boring chore. Handed off overnight. <span class="accent">Two minutes to review.</span></h2>
-      <div class="grid-2">
-        <div class="card good">
-          <h3>What You Wake Up To</h3>
-          <ul>
-            <li>Draft PRs only, never auto-merged to <span class="mono">main</span></li>
-            <li>Exact active time (30.0m) vs wait time (456.8m)</li>
-            <li>Real failures &amp; caveats listed plainly (including PR #4 tradeoff)</li>
-            <li>Zero bypass flags, zero committed secrets, full audit anchor</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>Try It In 5 Minutes</h3>
-          <ul>
-            <li><span class="mono">github.com/sagarrathi16/break-it</span></li>
-            <li><span class="mono">npm ci &amp;&amp; npm run build</span></li>
-            <li><span class="mono">npm run test:self-check</span> (31/31 blocked)</li>
-            <li>Offline pull-the-plug test runs with zero API tokens</li>
-          </ul>
-        </div>
-      </div>
-      <div class="tag-row">
-        <span class="pill green">MIT License</span>
-        <span class="pill blue">Zero Docker · Zero Open Ports</span>
-        <span class="pill amber">Rule 09 Separated (runs/ vs artifacts/)</span>
-      </div>
-    </section>
-
-  </div>
-
-  <div class="footer">
-    <span><strong>Break It</strong> · WeMakeDevs Night Shift</span>
-    <span class="hint">← / → navigate · F11 fullscreen · H hide hints</span>
-    <span id="counter">1 / 5</span>
   </div>
 
   <script>
+    const stage = document.getElementById('stage');
     const slides = [...document.querySelectorAll('.slide')];
-    const counter = document.getElementById('counter');
+    const actBtns = [...document.querySelectorAll('.actbtn')];
+    const cur = document.getElementById('cur');
+    const tot = document.getElementById('tot');
+    const bar = document.getElementById('bar');
+    const ftitle = document.getElementById('ftitle');
     let idx = 0;
-    function show(n) {
-      idx = (n + slides.length) % slides.length;
-      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
-      counter.textContent = `${idx + 1} / ${slides.length}`;
+    tot.textContent = String(slides.length).padStart(2, '0');
+
+    function fit() {
+      const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      stage.style.transform = `translate(-50%, -50%) scale(${s})`;
     }
+    window.addEventListener('resize', fit);
+    fit();
+
+    function go(i) {
+      idx = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, n) => s.classList.toggle('active', n === idx));
+      actBtns.forEach((b, n) => b.classList.toggle('active', n === idx));
+      const active = slides[idx];
+      const theme = active.dataset.theme || 'paper';
+      stage.classList.toggle('theme-dark', theme === 'dark');
+      stage.classList.toggle('theme-lime', theme === 'lime');
+      document.body.style.background = theme === 'dark' ? '#0E0E0D' : theme === 'lime' ? '#D5F74A' : '#F6F4EC';
+      cur.textContent = String(idx + 1).padStart(2, '0');
+      bar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      ftitle.textContent = active.dataset.title || '';
+    }
+
+    document.getElementById('prev').addEventListener('click', () => go(idx - 1));
+    document.getElementById('next').addEventListener('click', () => go(idx + 1));
+    actBtns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.go))));
+
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
-      if (e.key.toLowerCase() === 'h') document.body.classList.toggle('hide-hint');
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1); }
+      if (e.key.toLowerCase() === 'h') stage.classList.toggle('hide-nav');
     });
+
+    go(0);
   </script>
 </body>
 </html>
