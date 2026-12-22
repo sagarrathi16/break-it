@@ -1,7 +1,7 @@
 # Break It
 
 > **The boring chore you can finally hand off before you sleep:**  
-> Nobody wants to spend Friday afternoon auditing a green repo for swallowed errors, unguarded inputs, and missing abort checks — writing a failing test for each one, fixing it without breaking existing tests, waiting for SonarQube coverage, and opening Draft PRs.  
+> Nobody wants to spend Friday afternoon auditing a green repo for swallowed errors, unguarded inputs, and missing abort checks, then writing a failing test for each one, fixing it without breaking existing tests, waiting for SonarQube coverage, and opening Draft PRs.  
 > **Break It** takes over that exact overnight chore: it finds the suspects, proves each real bug with a failing Vitest test first, has **Tirion** fix it in an isolated worktree, blocks shortcuts and under-covered patches with **Bailiff + SonarQube Cloud**, and leaves **review-ready Draft PRs + an honest Morning Report** on your desk by 9 AM.
 
 [![SonarQube Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sagarrathi16_break-it&metric=alert_status)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sagarrathi16_break-it&metric=coverage)](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE) [![Node >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933.svg)](./package.json) [![Omega](https://img.shields.io/badge/Omega-%40future--agi%2Fomega--core%201.4.2-2563eb.svg)](https://github.com/future-agi/omega) [![Tirion](https://img.shields.io/badge/Tirion-0.5.0.983-0f766e.svg)](https://tirioncode.com)
@@ -11,7 +11,7 @@
 | What a developer normally does by hand (and puts off forever) | What Break It does while you sleep |
 |---|---|
 | Grep for `catch {}`, noop `.catch()`, unguarded `JSON.parse` / parsers, non-atomic writes, and missing `AbortSignal` handling | Scans deterministically (`0` LLM calls) and auto-skips safe cleanup/predicate helpers |
-| Write a minimal failing Vitest repro to verify a bug is actually real | Synthesizes a targeted repro with read-only `tirion --mode ask` — drops anything that doesn't reproduce |
+| Write a minimal failing Vitest repro to verify a bug is actually real | Synthesizes a targeted repro with read-only `tirion --mode ask` and drops anything that doesn't reproduce |
 | Branch, patch, rebuild, and re-run the full suite without breaking existing callers | Patches via headless **Tirion** (Omega Recipe 52) in an isolated worktree; rebuilds and runs full Vitest `--allowOnly=false` |
 | Wait on CI + SonarQube Cloud and reject low-coverage or hacked fixes | Polls unmodified **`Sonar way`** gate (`>= 80%` new-code coverage, `0` new issues); quarantines anything under the bar |
 | Write up what happened, what got skipped, and what failed | Opens **Draft PRs only** (`0` auto-merges) and writes an honest **Morning Report** (ANSI / MD / HTML) |
@@ -29,7 +29,7 @@ Built for **WeMakeDevs Night Shift** (`Dec 17–23, 2026`) using **Tirion + Sona
 
 ---
 
-## Verified Overnight Run A Results (`run-a-dec21` — `8.12h` Unattended)
+## Verified Overnight Run A Results (`run-a-dec21`, `8.12h` Unattended)
 
 Target fork: [`sagarrathi16/relay-hub`](https://github.com/sagarrathi16/relay-hub) (forked from `mocasus/relay-hub`, MIT, pinned at `eeb7324774f8a66c94aca1143f51efbf3b92213b`, baseline `193/193` Vitest passing on Windows, `293` scan suspects / `270` actionable).
 
@@ -46,9 +46,9 @@ Target fork: [`sagarrathi16/relay-hub`](https://github.com/sagarrathi16/relay-hu
 | PR | Job / Pack | Target | Proof Receipt | Live SonarCloud (`Sonar way`) | Honest Review Note |
 |---|---|---|---|---|---|
 | **[PR #3](https://github.com/sagarrathi16/relay-hub/pull/3)** | `brk-bad-0df2d355` (`bad-input`) | `src/shared/html-entities.ts:40` (`decodeHtmlEntities`) | `opr-brkbad0d-935f64e1` | **`OK`** · `100.0%` new cov · `0` bugs/vulns/smells · `0.0%` dup · `A/A/A` | Clean runtime `typeof input !== 'string'` guard; defensive hardening around a TS-typed parameter. |
-| **[PR #4](https://github.com/sagarrathi16/relay-hub/pull/4)** | `brk-sil-18b2fd61` (`silent-failure`) | `src/server/engine/dedup.ts:358` (`computeMediaDHashes`) | `opr-brksil18-fdf33123` | **`OK`** · `100.0%` new cov · `0` bugs/vulns/smells · `0.0%` dup · `A/A/A` | Real fix for swallowing `AbortError`/`TypeError`, though check includes `'Network failure'` string and original comment marked it non-fatal — flagged honestly for human review. |
-| **[PR #2](https://github.com/sagarrathi16/relay-hub/pull/2)** | `brk-bad-052f80a4` (`bad-input`) | `src/cli/config.ts:86` (`readRuntimeFile`) | — *(quarantined)* | **`ERROR`** · `62.5% < 80%` new cov | Proves Bailiff enforces unweakened `Sonar way` gate live (CI `SUCCESS`, yet rejected). |
-| **[PR #1](https://github.com/sagarrathi16/relay-hub/pull/1)** | `brk-race-0b43a161` (`double-call-race`) | `src/server/engine/wa-bot/utilities.ts:593` (`searchWeb`) | — *(Dec 21 pre-run check)* | **`ERROR`** · `43.2% < 80%` new cov | Pre-shift Gate 6 test proving SonarCloud CI blocks under-covered PRs. |
+| **[PR #4](https://github.com/sagarrathi16/relay-hub/pull/4)** | `brk-sil-18b2fd61` (`silent-failure`) | `src/server/engine/dedup.ts:358` (`computeMediaDHashes`) | `opr-brksil18-fdf33123` | **`OK`** · `100.0%` new cov · `0` bugs/vulns/smells · `0.0%` dup · `A/A/A` | Real fix for swallowing `AbortError`/`TypeError`, though check includes `'Network failure'` string and original comment marked it non-fatal (flagged honestly for human review). |
+| **[PR #2](https://github.com/sagarrathi16/relay-hub/pull/2)** | `brk-bad-052f80a4` (`bad-input`) | `src/cli/config.ts:86` (`readRuntimeFile`) | *(quarantined)* | **`ERROR`** · `62.5% < 80%` new cov | Proves Bailiff enforces unweakened `Sonar way` gate live (CI `SUCCESS`, yet rejected). |
+| **[PR #1](https://github.com/sagarrathi16/relay-hub/pull/1)** | `brk-race-0b43a161` (`double-call-race`) | `src/server/engine/wa-bot/utilities.ts:593` (`searchWeb`) | *(Dec 21 pre-run check)* | **`ERROR`** · `43.2% < 80%` new cov | Pre-shift Gate 6 test proving SonarCloud CI blocks under-covered PRs. |
 
 TrajectDB regression eval exports: [`brk-bad-0df2d355.eval.json`](./artifacts/traject-evals/brk-bad-0df2d355.eval.json) · [`brk-sil-18b2fd61.eval.json`](./artifacts/traject-evals/brk-sil-18b2fd61.eval.json)
 
@@ -65,9 +65,9 @@ TrajectDB regression eval exports: [`brk-bad-0df2d355.eval.json`](./artifacts/tr
 ## How Tirion, SonarQube Cloud & Omega Work Together
 
 - **Omega (`@future-agi/omega-core 1.4.2`, `omega-sdk`, `omega-memory`, `omega-code-worker-adapter`):** Validates the 5-node workflow graph (`src/runtime/workflow.ts`), supervises headless `tirion` subprocesses via `CommandSubagentRunner` + `SubagentSupervisor` + `LocalSandbox` (**Recipe 52**, `inheritEnv: false`, cross-platform tree-kill, exit `75` retry), enforces independent verifier promotion via `decidePromotion` (**Recipe 59**, rejecting `self_authored_grader`), schedules hourly patrol epochs (**Recipe 41**), and exports regression eval cases (**Recipe 80** TrajectDB format).
-- **Tirion (`0.5.0.983`):** Runs inside the Windows MXC sandbox — read-only `--mode ask` to synthesize focused Vitest repros for each suspect, and `--access workspace` to patch isolated `break-it/<jobId>-<baseSha8>` git worktrees.
+- **Tirion (`0.5.0.983`):** Runs inside the Windows MXC sandbox, using read-only `--mode ask` to synthesize focused Vitest repros for each suspect and `--access workspace` to patch isolated `break-it/<jobId>-<baseSha8>` git worktrees.
 - **SonarQube Cloud (`Sonar way`, unmodified):** Gates both coordinator repo [`sagarrathi16_break-it`](https://sonarcloud.io/dashboard?id=sagarrathi16_break-it) (`main` **`OK`**, `86.2%` coverage, `0` bugs, `0` vulnerabilities, `0` code smells, `0` hotspots) and every target Draft PR via [`TARGET_SONAR_PROJECT_KEY`](.env.example).
-- **Sonar Vortex Status:** Checked live via `tirion vortex status` — **`unavailable_free_org`** (`exit 1` on `sagarrathi16`). `Break It` falls back honestly to the SonarQube Cloud REST API with zero faked Vortex logs.
+- **Sonar Vortex Status:** Checked live via `tirion vortex status`: **`unavailable_free_org`** (`exit 1` on `sagarrathi16`). `Break It` falls back honestly to the SonarQube Cloud REST API with zero faked Vortex logs.
 - **AI Tools Disclosure (Rule 03):** **Antigravity (Gemini)** assisted with planning, architecture docs, TypeScript scaffolding, iterative debugging, and test verification alongside **Tirion (`0.5.0.983`)**. All overnight shift fixes ran strictly through headless `tirion --prompt`.
 
 ---
@@ -75,7 +75,7 @@ TrajectDB regression eval exports: [`brk-bad-0df2d355.eval.json`](./artifacts/tr
 ## The 4 Picky-Judge Attack Packs (`src/actors/breaker.ts`)
 
 1. **Bad-Input Pack:** `null`, `""`, empty arrays, malformed JSON, duplicate keys, boundary values on `JSON.parse` & `parse*`/`decode*`/`validate*`.
-2. **Silent-Failure Pack:** `catch {}`, literal-return `catch` blocks, noop `.catch(() => {})`, ignored `Promise.allSettled` rejections, and SonarQube issues — auto-skipping intentional cleanup/predicate helpers as `benign_skip` (`0` LLM calls).
+2. **Silent-Failure Pack:** `catch {}`, literal-return `catch` blocks, noop `.catch(() => {})`, ignored `Promise.allSettled` rejections, and SonarQube issues. Auto-skips intentional cleanup/predicate helpers as `benign_skip` (`0` LLM calls).
 3. **Double-Call & Race Pack:** Concurrent duplicate calls & mid-call `AbortSignal` against exported async functions touching caches, tokens, refreshes, or shared state (excluding `register*Command` CLI wrappers).
 4. **Partial-Failure & Boundary Pack:** Multi-step local filesystem/config writes strictly inside isolated `os.tmpdir()` scratch directories.
 
@@ -122,7 +122,7 @@ Live interrupt-and-resume check on any local git checkout:
 # 1. Start a local offline shift, kill mid-step (Ctrl+C / kill -9)
 node dist/cli/main.js shift --repo /path/to/git-repo --state-dir /tmp/bi-state --runs-dir /tmp/bi-runs --run-id judge-crash --epochs 2 --epoch-interval-ms 0 --offline-fallback
 
-# 2. Resume cleanly — reclaims dead-PID lock, skips completed epochs/checkpoints, verifies SHA-256 chain
+# 2. Resume cleanly: reclaims dead-PID lock, skips completed epochs/checkpoints, verifies SHA-256 chain
 node dist/cli/main.js resume --repo /path/to/git-repo --state-dir /tmp/bi-state --runs-dir /tmp/bi-runs --run-id judge-crash --epochs 2 --epoch-interval-ms 0 --offline-fallback
 ```
 
