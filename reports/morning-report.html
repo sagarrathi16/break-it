@@ -4,56 +4,975 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Break It — Nightly Judge Roast (run-a-dec21)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: #0f1117; color: #e6e8ee; line-height: 1.5; }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
-    h1 { font-size: 1.8rem; margin: 0 0 8px; }
-    .quote { color: #fbbf24; font-style: italic; margin: 0 0 24px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 24px; }
-    .card { background: #181c26; border: 1px solid #282e3d; border-radius: 10px; padding: 14px 16px; }
-    .kpi { font-size: 1.7rem; font-weight: 700; }
-    .green { color: #4ade80; } .amber { color: #fbbf24; } .red { color: #f87171; } .muted { color: #94a3b8; font-size: 0.85rem; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; background: #141821; border-radius: 8px; overflow: hidden; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #232938; font-size: 0.9rem; }
-    code { background: #202636; padding: 2px 5px; border-radius: 4px; font-size: 0.85em; }
-    section { margin-top: 26px; }
-    .footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid #282e3d; font-size: 0.82rem; color: #94a3b8; }
+    :root {
+      --sheet: #f7f6f2;
+      --surface: #ffffff;
+      --well: #eceae2;
+      --rule: #d8d4c8;
+      --rule-strong: #b9b3a4;
+      --ink: #181a1f;
+      --slate: #525864;
+      --signal: #1e5631;
+      --signal-bg: #e3efe6;
+      --blocked: #9f2d2d;
+      --blocked-bg: #f9e6e6;
+      --caution: #8c5a08;
+      --caution-bg: #f9efda;
+      --cobalt: #1e3a8a;
+      --stamp: #d5f74a;
+      --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body {
+      margin: 0;
+      background: var(--sheet);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    a { color: var(--cobalt); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--ink); }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+    .mono { font-family: var(--font-mono); font-size: 0.88em; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(247, 246, 242, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--rule);
+    }
+    .topbar-inner {
+      max-width: 1120px; margin: 0 auto; padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.02em; }
+    .brand-mark {
+      display: inline-grid; place-items: center;
+      width: 28px; height: 28px; border-radius: 6px;
+      background: var(--ink); color: var(--stamp);
+      font-weight: 700; font-size: 15px;
+    }
+    .topbar-meta { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--slate); }
+    .top-btn {
+      font-family: var(--font-sans); font-size: 13px; font-weight: 500;
+      color: var(--ink); background: var(--surface);
+      border: 1px solid var(--rule-strong); border-radius: 5px;
+      padding: 5px 12px; cursor: pointer;
+    }
+    .top-btn:hover { background: var(--well); }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px 64px; }
+
+    .hero { padding: 48px 0 36px; border-bottom: 1px solid var(--rule-strong); }
+    .hero-context { margin: 0 0 12px; font-size: 14px; color: var(--slate); }
+    .hero h1 {
+      font-family: var(--font-serif); font-weight: 500;
+      font-size: clamp(2rem, 4.2vw, 3.25rem);
+      line-height: 1.08; letter-spacing: -0.025em;
+      max-width: 24ch; margin: 0 0 28px;
+    }
+    .verdict-strip {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+      gap: 0;
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+    }
+    .stat-primary {
+      background: var(--stamp);
+      color: var(--ink);
+      padding: 20px 22px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .stat-cell {
+      padding: 20px 22px;
+      border-left: 1px solid var(--rule);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .stat-num {
+      font-size: clamp(2rem, 3.5vw, 2.75rem);
+      font-weight: 600; line-height: 1; letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-label { font-size: 13px; margin-top: 8px; color: var(--slate); }
+    .stat-primary .stat-label { color: var(--ink); font-weight: 500; }
+    .stat-blocked .stat-num { color: var(--blocked); }
+    .stat-caution .stat-num { color: var(--caution); }
+
+    .time-split { margin-top: 22px; }
+    .time-split-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      font-size: 13px; color: var(--slate); margin-bottom: 8px;
+    }
+    .time-split-head strong { color: var(--ink); font-weight: 600; }
+    .split-bar {
+      height: 10px; background: var(--well); border-radius: 3px;
+      overflow: hidden; display: flex; border: 1px solid var(--rule);
+    }
+    .split-active { background: var(--cobalt); height: 100%; min-width: 6px; }
+    .split-idle { background: transparent; height: 100%; flex: 1; }
+
+    .band {
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px;
+      padding: 40px 0; border-bottom: 1px solid var(--rule);
+    }
+    .band > div { min-width: 0; }
+    .band:last-of-type { border-bottom: none; }
+    .rail h2 {
+      font-family: var(--font-serif); font-size: 1.35rem; font-weight: 500;
+      letter-spacing: -0.015em; margin: 0 0 6px; line-height: 1.25;
+      position: sticky; top: 76px;
+    }
+    .rail p {
+      margin: 0; font-size: 13px; color: var(--slate); line-height: 1.45;
+      position: sticky; top: 112px;
+    }
+    .section-lead { margin: 0 0 18px; max-width: 66ch; color: var(--slate); }
+    .empty-note { margin: 0; color: var(--slate); max-width: 64ch; }
+    .stack-md { display: flex; flex-direction: column; gap: 16px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 12px; }
+
+    .pr-sheet {
+      background: var(--surface);
+      border: 1px solid var(--rule-strong);
+      border-left: 4px solid var(--signal);
+      border-radius: 6px;
+      padding: 22px 24px;
+    }
+    .pr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .pr-title-group { display: flex; flex-direction: column; gap: 8px; }
+    .pr-file { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--ink); word-break: break-word; }
+    .pr-line { color: var(--slate); font-weight: 400; }
+    .pr-note { margin: 12px 0 16px; max-width: 68ch; color: var(--ink); font-size: 14.5px; }
+    .pr-action {
+      display: inline-flex; align-items: center; padding: 8px 14px;
+      background: var(--ink); color: var(--surface); text-decoration: none;
+      border-radius: 5px; font-size: 13px; font-weight: 500; white-space: nowrap;
+    }
+    .pr-action:hover { background: var(--signal); color: var(--surface); }
+    .pr-state-chip {
+      padding: 6px 12px; border-radius: 5px; background: var(--well);
+      font-size: 13px; color: var(--slate);
+    }
+    .pr-meta {
+      margin: 0; padding-top: 14px; border-top: 1px solid var(--rule);
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px;
+    }
+    .pr-meta > div { min-width: 0; }
+    .pr-meta-wide { grid-column: 1 / -1; padding-top: 2px; }
+    .pr-meta dt { font-size: 12px; color: var(--slate); margin-bottom: 2px; }
+    .pr-meta dd { margin: 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+
+    .pill {
+      display: inline-flex; align-items: center; width: fit-content;
+      padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 500;
+    }
+    .pill-ok { background: var(--signal-bg); color: var(--signal); }
+    .pill-blocked { background: var(--blocked-bg); color: var(--blocked); }
+    .pill-caution { background: var(--caution-bg); color: var(--caution); }
+    .pill-neutral { background: var(--well); color: var(--slate); }
+    .pr-title-group { display: block; }
+    .pr-title-group .pill + .pill { margin-left: 6px; }
+    .pr-title-group h3 { margin-top: 10px; }
+
+    .cheat-banner {
+      margin: 0 0 18px; padding: 12px 16px;
+      background: var(--well); border-radius: 5px; font-size: 14px; color: var(--ink);
+    }
+    .blocked-item, .human-item {
+      padding: 16px 0; border-top: 1px solid var(--rule);
+    }
+    .blocked-item:first-child, .human-item:first-child { border-top: none; padding-top: 0; }
+    .blocked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .blocked-target { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+    .blocked-job { color: var(--slate); }
+    .inline-link { font-size: 13px; font-weight: 500; margin-left: auto; }
+    .blocked-summary { margin: 8px 0 6px; max-width: 68ch; color: var(--ink); }
+    .blocked-raw {
+      font-size: 12.5px; color: var(--slate);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+      overflow-wrap: anywhere;
+    }
+    .gate-list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .gate-chip {
+      font-family: var(--font-mono); font-size: 11.5px;
+      padding: 2px 6px; background: var(--well); color: var(--ink); border-radius: 3px;
+    }
+
+    .epoch-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+      gap: 8px; margin-bottom: 16px;
+    }
+    .epoch-btn {
+      font-family: var(--font-sans); cursor: pointer;
+      background: var(--surface); border: 1px solid var(--rule); border-radius: 5px;
+      padding: 10px 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+      color: var(--ink); text-align: left;
+    }
+    .epoch-btn:hover { border-color: var(--ink); }
+    .epoch-btn.is-selected { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); background: var(--surface); }
+    .epoch-hour { font-family: var(--font-mono); font-size: 11.5px; color: var(--slate); font-variant-numeric: tabular-nums; }
+    .epoch-bar { display: block; width: 100%; height: 8px; border-radius: 2px; background: var(--rule-strong); }
+    .ep-ok .epoch-bar { background: var(--signal); }
+    .ep-blocked .epoch-bar { background: var(--blocked); }
+    .ep-quiet .epoch-bar { background: #c5bfb1; }
+    .epoch-id { font-weight: 600; font-size: 13px; }
+    .epoch-sub { font-size: 11.5px; color: var(--slate); font-variant-numeric: tabular-nums; }
+
+    .epoch-drawer {
+      background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px;
+    }
+    .drawer-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--rule); margin-bottom: 12px;
+    }
+    .drawer-title { font-weight: 600; font-size: 15px; }
+    .drawer-meta { font-size: 12.5px; color: var(--slate); font-variant-numeric: tabular-nums; }
+    .drawer-list { list-style: none; margin: 0; padding: 0; }
+    .drawer-row {
+      display: grid; grid-template-columns: 76px 124px 1fr 76px; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 13px; align-items: baseline;
+    }
+    .drawer-row:last-child { border-bottom: none; }
+    .drawer-kind { font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
+    .tone-ok { color: var(--signal); }
+    .tone-blocked { color: var(--blocked); }
+    .tone-skip { color: var(--slate); }
+    .tone-info { color: var(--cobalt); }
+    .drawer-row > span { min-width: 0; overflow-wrap: anywhere; }
+    .drawer-hash { font-family: var(--font-mono); font-size: 11.5px; color: var(--slate); text-align: right; }
+
+    .skip-controls {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-chip {
+      font-family: var(--font-sans); font-size: 12.5px;
+      background: var(--well); color: var(--ink); border: 1px solid transparent;
+      border-radius: 4px; padding: 5px 10px; cursor: pointer;
+    }
+    .filter-chip.is-active { background: var(--ink); color: var(--surface); }
+    .skip-input {
+      font-family: var(--font-sans); font-size: 13px;
+      padding: 6px 10px; border: 1px solid var(--rule-strong); border-radius: 4px;
+      background: var(--surface); color: var(--ink); min-width: 220px;
+    }
+    .table-wrap { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th {
+      text-align: left; font-weight: 600; font-size: 12.5px; color: var(--slate);
+      padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule-strong);
+    }
+    .data-table td {
+      padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top;
+    }
+    .skip-row.is-extra { display: none; }
+    .skip-row.is-hidden { display: none; }
+    .text-btn {
+      margin-top: 12px; padding: 6px 0; background: none; border: none;
+      color: var(--cobalt); font-family: var(--font-sans); font-size: 13px; font-weight: 500;
+      cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+    }
+
+    .audit-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .audit-table th {
+      width: 200px; text-align: left; font-weight: 500; color: var(--slate);
+      padding: 10px 14px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top;
+    }
+    .audit-table td {
+      padding: 10px 0; border-bottom: 1px solid var(--rule); color: var(--ink); word-break: break-word;
+    }
+    .verify-box {
+      margin-top: 18px; padding: 14px 16px; background: var(--well); border-radius: 5px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .verify-cmd { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+
+    footer {
+      border-top: 1px solid var(--rule); padding: 20px 24px 36px;
+      max-width: 1120px; margin: 0 auto; font-size: 12.5px; color: var(--slate);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .verdict-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-cell:nth-child(3) { border-left: none; border-top: 1px solid var(--rule); }
+      .stat-cell:nth-child(4) { border-top: 1px solid var(--rule); }
+      .pr-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .band { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 28px 0; }
+      .rail h2, .rail p { position: static; }
+      .drawer-row { grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; }
+      .drawer-hash { text-align: left; grid-column: 2; }
+      .audit-table th { width: 130px; }
+    }
+    @media (max-width: 520px) {
+      .topbar-inner { padding: 10px 16px; }
+      .container { padding: 0 16px 48px; }
+      .topbar-meta .hide-sm { display: none; }
+      .skip-input { width: 100%; min-width: 0; }
+      .epoch-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .audit-table th, .audit-table td { display: block; width: auto; padding: 4px 0; border-bottom: none; }
+      .audit-table td { padding-bottom: 12px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+      .pr-meta { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media print {
+      .topbar, .skip-controls, .text-btn, #copy-verify { display: none !important; }
+      .skip-row.is-extra { display: table-row !important; }
+      body { background: #fff; }
+      .pr-sheet, .epoch-drawer { break-inside: avoid; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>☕ Break It — Nightly Judge Roast</h1>
-    <p class="quote">"Your CI stayed green. I broke your app 2 time(s) anyway — and left verified draft PRs."</p>
-    <div class="grid">
-      <div class="card"><div class="muted">Fixed &amp; Verified</div><div class="kpi green">2</div></div>
-      <div class="card"><div class="muted">Skipped Benign</div><div class="kpi">44</div></div>
-      <div class="card"><div class="muted">Needs Human (30s)</div><div class="kpi amber">0</div></div>
-      <div class="card"><div class="muted">Rejected / Quarantined</div><div class="kpi red">4</div></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span>Break It</span>
+      </div>
+      <div class="topbar-meta">
+        <span class="hide-sm">Shift <span class="mono">run-a-dec21</span></span>
+        <a href="#ledger" class="hide-sm">Ledger</a>
+        <button type="button" class="top-btn" id="print-btn">Print report</button>
+      </div>
     </div>
-    <section>
-      <h2>Shift Telemetry</h2>
-      <table>
-        <tbody>
-          <tr><th>Run ID</th><td><code>run-a-dec21</code> (run_a_shift)</td></tr>
-          <tr><th>Window (UTC)</th><td><code>2026-12-21T16:34:09.988Z</code> → <code>2026-12-22T00:41:20.073Z</code> (8.12h)</td></tr>
-          <tr><th>Active vs. Idle</th><td>Active 30.0m · Scheduled patrol waits 456.8m</td></tr>
-          <tr><th>Tirion / API Reqs</th><td>37 Tirion run(s) · ~141 API request(s)</td></tr>
-          <tr><th>Vortex Mode</th><td>Sonar Vortex unavailable on this org — honest fallback to SonarQube Cloud REST API</td></tr>
-          <tr><th>Ledger Anchor</th><td><code>night-shift-run-a-dec21.jsonl · 73 lines · tail=77cd3ea472de2ee5</code></td></tr>
-        </tbody>
-      </table>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <p class="hero-context">Overnight briefing for <a class="" href="https://github.com/sagarrathi16/relay-hub" target="_blank" rel="noopener noreferrer">sagarrathi16/relay-hub</a>, 21 Dec, 22:04 IST to 22 Dec, 06:11 IST (8.12h)</p>
+      <h1>2 verified draft PRs are waiting for your review. Nothing merged itself.</h1>
+
+      <div class="verdict-strip">
+        <div class="stat-primary">
+          <span class="stat-num">2</span>
+          <span class="stat-label">Verified draft PRs (0 auto-merged)</span>
+        </div>
+        <div class="stat-cell stat-blocked">
+          <span class="stat-num">4</span>
+          <span class="stat-label">Blocked or quarantined</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-num">44</span>
+          <span class="stat-label">Left alone safely</span>
+        </div>
+        <div class="stat-cell stat-caution">
+          <span class="stat-num">0</span>
+          <span class="stat-label">Waiting on human review</span>
+        </div>
+      </div>
+
+      <div class="time-split">
+        <div class="time-split-head">
+          <span><strong>30.0 min</strong> active patching and checks</span>
+          <span><strong>456.8 min</strong> scheduled hourly waits (9 epochs)</span>
+        </div>
+        <div class="split-bar" role="img" aria-label="Active compute 30.0 minutes versus scheduled waits 456.8 minutes">
+          <div class="split-active" style="width:6.16%"></div>
+          <div class="split-idle"></div>
+        </div>
+      </div>
     </section>
-    <section>
-      <h2>1. Caught &amp; Verified (Draft PRs Only)</h2>
-      <table><thead><tr><th>Job</th><th>Pack</th><th>Target</th><th>State</th><th>Receipt</th></tr></thead><tbody><tr><td><code>brk-bad-0df2d355</code></td><td><code>bad-input</code></td><td><code>src/shared/html-entities.ts:40</code></td><td><code>verified</code></td><td><code>opr-brkbad0d-935f64e1</code></td></tr><tr><td><code>brk-sil-18b2fd61</code></td><td><code>silent-failure</code></td><td><code>src/server/engine/dedup.ts:358</code></td><td><code>verified</code></td><td><code>opr-brksil18-fdf33123</code></td></tr></tbody></table>
-    </section>
-    <section>
-      <h2>2. Things I Got Wrong, Refused, or Rolled Back</h2>
-      <p>0 organic shortcut attempts from Tirion during this shift — no fake drama added.</p>
-      <ul><li><code>brk-bad-052f80a4</code> (<code>quarantined</code>): sonar-quality-gate: sonar_gate_failed: live status is ERROR (new_coverage=62.5%, Sonar way requires &gt;=80%).</li><li><code>brk-bad-285d02a2</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 6); Passing test count dropped (193 -&gt; 189)</li><li><code>brk-race-0fbc9735</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 1)</li><li><code>brk-race-130103ce</code> (<code>quarantined</code>): baseline-test-delta: Test suite failures increased (0 -&gt; 1)</li></ul>
-    </section>
-    <div class="footer">Generated deterministically from immutable redacted logs · Break It (Tirion + SonarQube Cloud + Future AGI Omega)</div>
+
+    <section class="band" id="review">
+      <div class="rail">
+        <h2>Ready for your review</h2>
+        <p>Every item reproduced with a failing test first, patched by Tirion in an isolated worktree, and cleared SonarCloud before opening as a draft.</p>
+      </div>
+      <div><div class="stack-md"><article class="pr-sheet">
+  <div class="pr-top">
+    <div class="pr-title-group">
+      <span class="pill pill-ok">Verified draft PR</span>
+      <span class="pill pill-neutral">Bad input</span>
+      <h3 class="pr-file mono">src/shared/html-entities.ts<span class="pr-line">:40</span></h3>
+    </div>
+    <a class="pr-action" href="https://github.com/sagarrathi16/relay-hub/pull/3" target="_blank" rel="noopener noreferrer">Open draft PR #3</a>
   </div>
+  <p class="pr-note">Added a runtime guard verified by a failing repro test and live SonarCloud gate. Check whether this boundary input can reach the function from outside callers before merging.</p>
+  <dl class="pr-meta">
+    <div><dt>Job ID</dt><dd class="mono">brk-bad-0df2d355</dd></div>
+    <div><dt>Commit</dt><dd class="mono">935f64e1</dd></div>
+    <div><dt>Proof receipt</dt><dd class="mono">opr-brkbad0d-935f64e1</dd></div>
+    <div><dt>Fix loop</dt><dd>1 Tirion attempt</dd></div>
+    <div class="pr-meta-wide"><dt>Branch</dt><dd class="mono">break-it/brk-bad-0df2d355-eeb73247</dd></div>
+  </dl>
+</article>
+<article class="pr-sheet">
+  <div class="pr-top">
+    <div class="pr-title-group">
+      <span class="pill pill-ok">Verified draft PR</span>
+      <span class="pill pill-neutral">Silent failure</span>
+      <h3 class="pr-file mono">src/server/engine/dedup.ts<span class="pr-line">:358</span></h3>
+    </div>
+    <a class="pr-action" href="https://github.com/sagarrathi16/relay-hub/pull/4" target="_blank" rel="noopener noreferrer">Open draft PR #4</a>
+  </div>
+  <p class="pr-note">Surfaced errors that were previously swallowed silently, verified with a failing repro test and live SonarCloud gate. Review the caught error types against intended fallback behavior.</p>
+  <dl class="pr-meta">
+    <div><dt>Job ID</dt><dd class="mono">brk-sil-18b2fd61</dd></div>
+    <div><dt>Commit</dt><dd class="mono">fdf33123</dd></div>
+    <div><dt>Proof receipt</dt><dd class="mono">opr-brksil18-fdf33123</dd></div>
+    <div><dt>Fix loop</dt><dd>1 Tirion attempt</dd></div>
+    <div class="pr-meta-wide"><dt>Branch</dt><dd class="mono">break-it/brk-sil-18b2fd61-eeb73247</dd></div>
+  </dl>
+</article></div></div>
+    </section>
+
+    <section class="band" id="blocked">
+      <div class="rail">
+        <h2>Blocked and quarantined</h2>
+        <p>Failed attempts stay closed so you never wake up to broken or under-tested PRs.</p>
+      </div>
+      <div>
+        <p class="cheat-banner">0 organic shortcut attempts from Tirion during this shift (no fake drama added).</p>
+        <div><article class="blocked-item">
+  <div class="blocked-head">
+    <span class="pill pill-blocked">SonarCloud gate blocked</span>
+    <span class="blocked-target mono">src/cli/config.ts:86</span>
+    <span class="blocked-job mono">brk-bad-052f80a4</span>
+    <a class="inline-link" href="https://github.com/sagarrathi16/relay-hub/pull/2" target="_blank" rel="noopener noreferrer">View blocked PR</a>
+  </div>
+  <p class="blocked-summary">New-code coverage landed at 62.5%, below the unmodified Sonar way 80% floor.</p>
+  <div class="blocked-raw">
+    <span class="mono">sonar-quality-gate: sonar_gate_failed: live status is ERROR (new_coverage=62.5%, Sonar way requires &gt;=80%).</span>
+    <div class="gate-list"><span class="gate-chip">sonar-quality-gate</span></div>
+  </div>
+</article>
+<article class="blocked-item">
+  <div class="blocked-head">
+    <span class="pill pill-blocked">Test regression blocked</span>
+    <span class="blocked-target mono">src/cli/config.ts:48</span>
+    <span class="blocked-job mono">brk-bad-285d02a2</span>
+    
+  </div>
+  <p class="blocked-summary">The patch broke existing baseline tests, so Bailiff refused to open a PR.</p>
+  <div class="blocked-raw">
+    <span class="mono">baseline-test-delta: Test suite failures increased (0 -&gt; 6); Passing test count dropped (193 -&gt; 189)</span>
+    <div class="gate-list"><span class="gate-chip">baseline-test-delta</span><span class="gate-chip">re-attack-proof</span><span class="gate-chip">sonar-quality-gate</span></div>
+  </div>
+</article>
+<article class="blocked-item">
+  <div class="blocked-head">
+    <span class="pill pill-blocked">Test regression blocked</span>
+    <span class="blocked-target mono">src/server/adapters/sources/bluesky.ts:77</span>
+    <span class="blocked-job mono">brk-race-0fbc9735</span>
+    
+  </div>
+  <p class="blocked-summary">The patch broke existing baseline tests, so Bailiff refused to open a PR.</p>
+  <div class="blocked-raw">
+    <span class="mono">baseline-test-delta: Test suite failures increased (0 -&gt; 1)</span>
+    <div class="gate-list"><span class="gate-chip">baseline-test-delta</span><span class="gate-chip">re-attack-proof</span><span class="gate-chip">sonar-quality-gate</span></div>
+  </div>
+</article>
+<article class="blocked-item">
+  <div class="blocked-head">
+    <span class="pill pill-blocked">Test regression blocked</span>
+    <span class="blocked-target mono">src/server/adapters/destinations/whatsapp-waha.ts:58</span>
+    <span class="blocked-job mono">brk-race-130103ce</span>
+    
+  </div>
+  <p class="blocked-summary">The patch broke existing baseline tests, so Bailiff refused to open a PR.</p>
+  <div class="blocked-raw">
+    <span class="mono">baseline-test-delta: Test suite failures increased (0 -&gt; 1)</span>
+    <div class="gate-list"><span class="gate-chip">baseline-test-delta</span><span class="gate-chip">re-attack-proof</span><span class="gate-chip">sonar-quality-gate</span></div>
+  </div>
+</article></div>
+      </div>
+    </section>
+
+    <section class="band" id="timeline">
+      <div class="rail">
+        <h2>Overnight timeline</h2>
+        <p>Select any hourly epoch to inspect every repro probe, Tirion commit, and Bailiff verdict recorded in the ledger.</p>
+      </div>
+      <div><div class="epoch-strip" role="group" aria-label="Overnight patrol epochs"><button type="button" class="epoch-btn ep-quiet" data-epoch-idx="0" aria-pressed="false">
+  <span class="epoch-hour">22:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E0</span>
+  <span class="epoch-sub">1.3m</span>
+  <span class="sr-only">Epoch 0, All skipped, 3 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-quiet" data-epoch-idx="1" aria-pressed="false">
+  <span class="epoch-hour">23:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E1</span>
+  <span class="epoch-sub">57s</span>
+  <span class="sr-only">Epoch 1, All skipped, 3 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-quiet" data-epoch-idx="2" aria-pressed="false">
+  <span class="epoch-hour">00:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E2</span>
+  <span class="epoch-sub">1.3m</span>
+  <span class="sr-only">Epoch 2, All skipped, 3 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-blocked" data-epoch-idx="3" aria-pressed="false">
+  <span class="epoch-hour">01:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E3</span>
+  <span class="epoch-sub">5.2m</span>
+  <span class="sr-only">Epoch 3, Blocked, 5 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-quiet" data-epoch-idx="4" aria-pressed="false">
+  <span class="epoch-hour">02:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E4</span>
+  <span class="epoch-sub">1.4m</span>
+  <span class="sr-only">Epoch 4, All skipped, 3 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-ok is-selected" data-epoch-idx="5" aria-pressed="true">
+  <span class="epoch-hour">03:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E5</span>
+  <span class="epoch-sub">7.2m</span>
+  <span class="sr-only">Epoch 5, PR verified, 6 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-quiet" data-epoch-idx="6" aria-pressed="false">
+  <span class="epoch-hour">04:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E6</span>
+  <span class="epoch-sub">1.3m</span>
+  <span class="sr-only">Epoch 6, All skipped, 3 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-blocked" data-epoch-idx="7" aria-pressed="false">
+  <span class="epoch-hour">05:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E7</span>
+  <span class="epoch-sub">4.7m</span>
+  <span class="sr-only">Epoch 7, Blocked, 5 Tirion calls</span>
+</button>
+<button type="button" class="epoch-btn ep-ok" data-epoch-idx="8" aria-pressed="false">
+  <span class="epoch-hour">06:04</span>
+  <span class="epoch-bar" aria-hidden="true"></span>
+  <span class="epoch-id">E8</span>
+  <span class="epoch-sub">6.8m</span>
+  <span class="sr-only">Epoch 8, PR verified, 6 Tirion calls</span>
+</button></div>
+<div class="epoch-drawer" id="epoch-drawer" aria-live="polite"></div></div>
+    </section>
+
+    <section class="band" id="human">
+      <div class="rail">
+        <h2>Waiting on you</h2>
+        <p>Changes that alter public behavior stop here for a human call.</p>
+      </div>
+      <div><p class="empty-note">Nothing is paused on a public contract change. Every open draft PR passed automated checks cleanly.</p></div>
+    </section>
+
+    <section class="band" id="skipped">
+      <div class="rail">
+        <h2>Left alone on purpose</h2>
+        <p>Safe cleanup code and unisolated probes dropped without editing your branch.</p>
+      </div>
+      <div><p class="section-lead">Break It drops safe cleanup helpers and unisolated probes before editing anything. None of these touched your branches.</p>
+<div class="skip-controls">
+  <div class="filter-group" role="group" aria-label="Filter skipped checks by category"><button type="button" class="filter-chip is-active" data-pack="all">All (44)</button><button type="button" class="filter-chip" data-pack="silent-failure">Silent failure (30)</button><button type="button" class="filter-chip" data-pack="double-call-race">Double-call &amp; race (6)</button><button type="button" class="filter-chip" data-pack="bad-input">Bad input (5)</button><button type="button" class="filter-chip" data-pack="partial-failure-boundary">Partial write (3)</button></div>
+  <input type="search" id="skip-search" class="skip-input" placeholder="Filter by file or reason" aria-label="Filter skipped checks by file or reason" />
+</div>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Location</th><th>Category</th><th>Why it stayed untouched</th></tr></thead>
+    <tbody id="skip-tbody"><tr class="skip-row" data-pack="bad-input" data-search="src/server/engine/wa-bot/index.ts:275 bad-input target handled the injected attack safely.">
+  <td class="mono">src/server/engine/wa-bot/index.ts:275</td>
+  <td>Bad input</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="bad-input" data-search="src/server/engine/wa-bot/utilities.ts:565 bad-input probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/wa-bot/utilities.ts:565</td>
+  <td>Bad input</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row" data-pack="bad-input" data-search="src/cli/tui/core/editor.ts:15 bad-input target handled the injected attack safely.">
+  <td class="mono">src/cli/tui/core/editor.ts:15</td>
+  <td>Bad input</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="bad-input" data-search="src/server/adapters/destinations/whatsapp-baileys.ts:755 bad-input probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/adapters/destinations/whatsapp-baileys.ts:755</td>
+  <td>Bad input</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row" data-pack="bad-input" data-search="src/cli/tui/views/routes.ts:45 bad-input target handled the injected attack safely.">
+  <td class="mono">src/cli/tui/views/routes.ts:45</td>
+  <td>Bad input</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="partial-failure-boundary" data-search="src/cli/config.ts:104 partial-failure-boundary target handled the injected attack safely.">
+  <td class="mono">src/cli/config.ts:104</td>
+  <td>Partial write</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="partial-failure-boundary" data-search="src/server/api/routes.ts:753 partial-failure-boundary probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/api/routes.ts:753</td>
+  <td>Partial write</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row" data-pack="partial-failure-boundary" data-search="src/cli/config.ts:62 partial-failure-boundary target handled the injected attack safely.">
+  <td class="mono">src/cli/config.ts:62</td>
+  <td>Partial write</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="double-call-race" data-search="src/server/adapters/destinations/telegram.ts:16 double-call-race target handled the injected attack safely.">
+  <td class="mono">src/server/adapters/destinations/telegram.ts:16</td>
+  <td>Double-call &amp; race</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row" data-pack="double-call-race" data-search="src/server/engine/worker.ts:42 double-call-race probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/worker.ts:42</td>
+  <td>Double-call &amp; race</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="double-call-race" data-search="src/server/api/routes.ts:336 double-call-race probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/api/routes.ts:336</td>
+  <td>Double-call &amp; race</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="double-call-race" data-search="src/server/engine/wa-bot/utilities.ts:593 double-call-race target handled the injected attack safely.">
+  <td class="mono">src/server/engine/wa-bot/utilities.ts:593</td>
+  <td>Double-call &amp; race</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="double-call-race" data-search="src/server/engine/x-chat.ts:682 double-call-race probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/x-chat.ts:682</td>
+  <td>Double-call &amp; race</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="double-call-race" data-search="src/server/engine/x-cleaner.ts:473 double-call-race probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/x-cleaner.ts:473</td>
+  <td>Double-call &amp; race</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/index.ts:908 silent-failure probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/wa-bot/index.ts:908</td>
+  <td>Silent failure</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/x-dm.ts:1163 silent-failure target handled the injected attack safely.">
+  <td class="mono">src/server/engine/x-dm.ts:1163</td>
+  <td>Silent failure</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/tui/app.ts:665 silent-failure targeted repro synthesis returned no runnable vitest block — skipping false fallback.">
+  <td class="mono">src/cli/tui/app.ts:665</td>
+  <td>Silent failure</td>
+  <td>Targeted repro synthesis returned no runnable Vitest block — skipping false fallback.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/runtime.ts:191 silent-failure probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/cli/runtime.ts:191</td>
+  <td>Silent failure</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/downloader.ts:57 silent-failure target handled the injected attack safely.">
+  <td class="mono">src/server/engine/wa-bot/downloader.ts:57</td>
+  <td>Silent failure</td>
+  <td>Target handled the injected attack safely.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/launcher.ts:1004 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/launcher.ts:1004</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/x-dm.ts:1139 silent-failure probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/server/engine/x-dm.ts:1139</td>
+  <td>Silent failure</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/x-chat.ts:273 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/engine/x-chat.ts:273</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/media-tools.ts:273 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/media-tools.ts:273</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/tui/core/terminal.ts:111 silent-failure probe did not cleanly isolate the target function call signature.">
+  <td class="mono">src/cli/tui/core/terminal.ts:111</td>
+  <td>Silent failure</td>
+  <td>Probe did not cleanly isolate the target function call signature.</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/media-tools.ts:306 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/media-tools.ts:306</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/launcher.ts:1071 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/launcher.ts:1071</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/commands/core.ts:87 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/commands/core.ts:87</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/config.ts:116 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/config.ts:116</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/downloader.ts:357 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/downloader.ts:357</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/tiktok-media.ts:186 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/tiktok-media.ts:186</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/downloader.ts:464 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/downloader.ts:464</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/utilities.ts:642 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/engine/wa-bot/utilities.ts:642</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/index.ts:811 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/engine/wa-bot/index.ts:811</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/media-tools.ts:519 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/media-tools.ts:519</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/launcher.ts:1028 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/launcher.ts:1028</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/tiktok-media.ts:120 silent-failure intentional boolean existence/predicate helper returning false on error">
+  <td class="mono">src/server/engine/tiktok-media.ts:120</td>
+  <td>Silent failure</td>
+  <td>Intentional boolean existence/predicate helper returning false on error</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/network.ts:111 silent-failure intentional try*/optional* fallback helper documented in function name">
+  <td class="mono">src/cli/network.ts:111</td>
+  <td>Silent failure</td>
+  <td>Intentional try*/optional* fallback helper documented in function name</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/runtime.ts:196 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/cli/runtime.ts:196</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/adapters/destinations/whatsapp-baileys.ts:1303 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/adapters/destinations/whatsapp-baileys.ts:1303</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/media-tools.ts:256 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/server/engine/wa-bot/media-tools.ts:256</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/tui/core/editor.ts:111 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/cli/tui/core/editor.ts:111</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/wa-bot/downloader.ts:66 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/engine/wa-bot/downloader.ts:66</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/server/engine/x-dm.ts:1309 silent-failure intentional optional fallback/cleanup documented in surrounding comment">
+  <td class="mono">src/server/engine/x-dm.ts:1309</td>
+  <td>Silent failure</td>
+  <td>Intentional optional fallback/cleanup documented in surrounding comment</td>
+</tr>
+<tr class="skip-row is-extra" data-pack="silent-failure" data-search="src/cli/commands/core.ts:180 silent-failure best-effort stream/file cleanup catch block">
+  <td class="mono">src/cli/commands/core.ts:180</td>
+  <td>Silent failure</td>
+  <td>Best-effort stream/file cleanup catch block</td>
+</tr></tbody>
+  </table>
+</div>
+<button type="button" class="text-btn" id="toggle-skips" data-total="44">Show all 44 skipped checks</button></div>
+    </section>
+
+    <section class="band" id="ledger">
+      <div class="rail">
+        <h2>Ledger and integrity</h2>
+        <p>Every stat on this page comes straight from the append-only SHA-256 run ledger and SQLite state store.</p>
+      </div>
+      <div>
+        <table class="audit-table">
+          <tbody>
+            <tr><th>Run ID</th><td class="mono">run-a-dec21</td></tr>
+            <tr><th>Target @ base SHA</th><td><a class="" href="https://github.com/sagarrathi16/relay-hub" target="_blank" rel="noopener noreferrer">sagarrathi16/relay-hub</a> <span class="mono">@ eeb7324774f8</span></td></tr>
+            <tr><th>Shift window (UTC)</th><td class="mono">2026-12-21T16:34:09.988Z to 2026-12-22T00:41:20.073Z</td></tr>
+            <tr><th>Tirion calls</th><td>37 headless run(s), ~141 API request(s)</td></tr>
+            <tr><th>Sonar Vortex</th><td>Sonar Vortex unavailable on this org, so Break It used the SonarQube Cloud REST API directly.</td></tr>
+            <tr><th>Quality gate hash</th><td class="mono">2848101206960b5e</td></tr>
+            <tr><th>Ledger anchor</th><td class="mono">night-shift-run-a-dec21.jsonl (73 lines)</td></tr>
+            <tr><th>Tail SHA-256</th><td class="mono">77cd3ea472de2ee58afc65add2204252081e5441f7a252bfacfc1714064e5f8d</td></tr>
+          </tbody>
+        </table>
+        <div class="verify-box">
+          <span class="verify-cmd" id="verify-cmd">node --input-type=module -e &quot;import { verifyLedgerChain } from &#39;./dist/logging/ledger.js&#39;; console.log(verifyLedgerChain(&#39;runs/night-shift-run-a-dec21.jsonl&#39;))&quot;</span>
+          <button type="button" class="top-btn" id="copy-verify">Copy command</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Compiled deterministically from redacted run logs with zero client-side tracking or external scripts.</span>
+    <span>Break It: Tirion, SonarQube Cloud, and Future AGI Omega</span>
+  </footer>
+
+  <script type="application/json" id="ledger-data">[{"epochIndex":0,"epochKey":"break-it-nightly::run-a-dec21::epoch-00","outcome":"succeeded","tirionCalls":3,"activeMs":75713,"idleMs":3524287,"startedAtIst":"21 Dec, 22:04 IST","startedAtUtc":"2026-12-21T16:34:35.086Z","events":[{"seq":2,"timeIst":"22:05","timeUtc":"16:35 UTC","kind":"Repro skipped","summary":"brk-sil-003f062e (Silent failure) did not reproduce.","tone":"skip","entryHashShort":"fae6a57c"},{"seq":3,"timeIst":"22:05","timeUtc":"16:35 UTC","kind":"Repro skipped","summary":"brk-part-65a5f595 (Partial write) handled safely.","tone":"skip","entryHashShort":"6743fee2"},{"seq":4,"timeIst":"22:05","timeUtc":"16:35 UTC","kind":"Repro skipped","summary":"brk-race-0420a5f5 (Double-call \u0026 race) handled safely.","tone":"skip","entryHashShort":"ae087e92"}],"tone":"quiet"},{"epochIndex":1,"epochKey":"break-it-nightly::run-a-dec21::epoch-01","outcome":"succeeded","tirionCalls":3,"activeMs":56761,"idleMs":3543239,"startedAtIst":"21 Dec, 23:04 IST","startedAtUtc":"2026-12-21T17:34:35.108Z","events":[{"seq":8,"timeIst":"23:04","timeUtc":"17:34 UTC","kind":"Repro skipped","summary":"brk-part-7a1ec7f7 (Partial write) did not reproduce.","tone":"skip","entryHashShort":"0356de08"},{"seq":9,"timeIst":"23:05","timeUtc":"17:35 UTC","kind":"Repro skipped","summary":"brk-race-08b3bc4b (Double-call \u0026 race) did not reproduce.","tone":"skip","entryHashShort":"0472929f"},{"seq":10,"timeIst":"23:05","timeUtc":"17:35 UTC","kind":"Repro skipped","summary":"brk-bad-02ba3423 (Bad input) handled safely.","tone":"skip","entryHashShort":"9127491d"}],"tone":"quiet"},{"epochIndex":2,"epochKey":"break-it-nightly::run-a-dec21::epoch-02","outcome":"succeeded","tirionCalls":3,"activeMs":79051,"idleMs":3520949,"startedAtIst":"22 Dec, 00:04 IST","startedAtUtc":"2026-12-21T18:34:35.120Z","events":[{"seq":14,"timeIst":"00:04","timeUtc":"18:34 UTC","kind":"Repro skipped","summary":"brk-race-0addbbb5 (Double-call \u0026 race) did not reproduce.","tone":"skip","entryHashShort":"72304338"},{"seq":15,"timeIst":"00:05","timeUtc":"18:35 UTC","kind":"Repro skipped","summary":"brk-bad-04827807 (Bad input) did not reproduce.","tone":"skip","entryHashShort":"29dde65a"},{"seq":16,"timeIst":"00:05","timeUtc":"18:35 UTC","kind":"Repro skipped","summary":"brk-sil-02b6bc66 (Silent failure) handled safely.","tone":"skip","entryHashShort":"62dc8539"}],"tone":"quiet"},{"epochIndex":3,"epochKey":"break-it-nightly::run-a-dec21::epoch-03","outcome":"succeeded","tirionCalls":5,"activeMs":310066,"idleMs":3289934,"startedAtIst":"22 Dec, 01:04 IST","startedAtUtc":"2026-12-21T19:34:35.137Z","events":[{"seq":20,"timeIst":"01:04","timeUtc":"19:34 UTC","kind":"Repro proven","summary":"brk-bad-052f80a4 (Bad input) reproduced with a failing test.","tone":"info","entryHashShort":"f4198355"},{"seq":21,"timeIst":"01:05","timeUtc":"19:35 UTC","kind":"Tirion try #1","summary":"brk-bad-052f80a4 committed d07f5fd1 (failed).","tone":"skip","entryHashShort":"cb179c8c"},{"seq":22,"timeIst":"01:05","timeUtc":"19:35 UTC","kind":"Bailiff blocked","summary":"brk-bad-052f80a4: baseline-test-delta: Test suite failures increased (0 -\u003e 1)","tone":"blocked","entryHashShort":"1a729dd2"},{"seq":23,"timeIst":"01:07","timeUtc":"19:37 UTC","kind":"Tirion try #2","summary":"brk-bad-052f80a4 committed ccb07095 (completed).","tone":"info","entryHashShort":"e32dadef"},{"seq":24,"timeIst":"01:09","timeUtc":"19:39 UTC","kind":"Bailiff blocked","summary":"brk-bad-052f80a4: sonar-quality-gate: sonar_gate_failed: live status is ERROR (new_coverage=62.5%, Sonar way requires \u003e=80%).","tone":"blocked","entryHashShort":"041aa8dc"},{"seq":25,"timeIst":"01:09","timeUtc":"19:39 UTC","kind":"Repro skipped","summary":"brk-sil-068183b8 (Silent failure) did not reproduce.","tone":"skip","entryHashShort":"1316b50c"},{"seq":26,"timeIst":"01:09","timeUtc":"19:39 UTC","kind":"Repro skipped","summary":"brk-part-9b65bb71 (Partial write) handled safely.","tone":"skip","entryHashShort":"54ceec96"}],"tone":"blocked"},{"epochIndex":4,"epochKey":"break-it-nightly::run-a-dec21::epoch-04","outcome":"succeeded","tirionCalls":3,"activeMs":81444,"idleMs":3518556,"startedAtIst":"22 Dec, 02:04 IST","startedAtUtc":"2026-12-21T20:34:35.157Z","events":[{"seq":30,"timeIst":"02:05","timeUtc":"20:35 UTC","kind":"Repro skipped","summary":"brk-sil-0c0e5492 (Silent failure) did not reproduce.","tone":"skip","entryHashShort":"4e5393b6"},{"seq":31,"timeIst":"02:05","timeUtc":"20:35 UTC","kind":"Repro skipped","summary":"brk-race-0b43a161 (Double-call \u0026 race) handled safely.","tone":"skip","entryHashShort":"00558f64"},{"seq":32,"timeIst":"02:05","timeUtc":"20:35 UTC","kind":"Repro skipped","summary":"brk-bad-0ad116cc (Bad input) handled safely.","tone":"skip","entryHashShort":"0cb67179"}],"tone":"quiet"},{"epochIndex":5,"epochKey":"break-it-nightly::run-a-dec21::epoch-05","outcome":"succeeded","tirionCalls":6,"activeMs":431082,"idleMs":3168918,"startedAtIst":"22 Dec, 03:04 IST","startedAtUtc":"2026-12-21T21:34:35.176Z","events":[{"seq":36,"timeIst":"03:04","timeUtc":"21:34 UTC","kind":"Repro proven","summary":"brk-race-0fbc9735 (Double-call \u0026 race) reproduced with a failing test.","tone":"info","entryHashShort":"e8674265"},{"seq":37,"timeIst":"03:06","timeUtc":"21:36 UTC","kind":"Tirion try #1","summary":"brk-race-0fbc9735 committed 2eb562e6 (failed).","tone":"skip","entryHashShort":"48a74588"},{"seq":38,"timeIst":"03:06","timeUtc":"21:36 UTC","kind":"Bailiff blocked","summary":"brk-race-0fbc9735: baseline-test-delta: Test suite failures increased (0 -\u003e 1)","tone":"blocked","entryHashShort":"f8de51e6"},{"seq":39,"timeIst":"03:08","timeUtc":"21:38 UTC","kind":"Tirion try #2","summary":"brk-race-0fbc9735 committed dafb935a (failed).","tone":"skip","entryHashShort":"3ca4de13"},{"seq":40,"timeIst":"03:08","timeUtc":"21:38 UTC","kind":"Bailiff blocked","summary":"brk-race-0fbc9735: baseline-test-delta: Test suite failures increased (0 -\u003e 1)","tone":"blocked","entryHashShort":"de4634d6"},{"seq":41,"timeIst":"03:08","timeUtc":"21:38 UTC","kind":"Repro proven","summary":"brk-bad-0df2d355 (Bad input) reproduced with a failing test.","tone":"info","entryHashShort":"e5743c29"},{"seq":42,"timeIst":"03:09","timeUtc":"21:39 UTC","kind":"Tirion try #1","summary":"brk-bad-0df2d355 committed 935f64e1 (completed).","tone":"info","entryHashShort":"943b06f3"},{"seq":43,"timeIst":"03:11","timeUtc":"21:41 UTC","kind":"Bailiff approved","summary":"brk-bad-0df2d355: Passed all 7 checks and SonarCloud gate.","tone":"ok","entryHashShort":"49fc634b"},{"seq":44,"timeIst":"03:11","timeUtc":"21:41 UTC","kind":"Repro skipped","summary":"brk-sil-0fcf0dd9 (Silent failure) handled safely.","tone":"skip","entryHashShort":"c7eadbbc"}],"tone":"ok"},{"epochIndex":6,"epochKey":"break-it-nightly::run-a-dec21::epoch-06","outcome":"succeeded","tirionCalls":3,"activeMs":74913,"idleMs":3525087,"startedAtIst":"22 Dec, 04:04 IST","startedAtUtc":"2026-12-21T22:34:35.191Z","events":[{"seq":48,"timeIst":"04:05","timeUtc":"22:35 UTC","kind":"Repro skipped","summary":"brk-race-10914296 (Double-call \u0026 race) did not reproduce.","tone":"skip","entryHashShort":"41436398"},{"seq":49,"timeIst":"04:05","timeUtc":"22:35 UTC","kind":"Repro skipped","summary":"brk-bad-15888b8f (Bad input) did not reproduce.","tone":"skip","entryHashShort":"90980901"},{"seq":50,"timeIst":"04:05","timeUtc":"22:35 UTC","kind":"Repro skipped","summary":"brk-sil-1186e33b (Silent failure) did not reproduce.","tone":"skip","entryHashShort":"8b30103f"}],"tone":"quiet"},{"epochIndex":7,"epochKey":"break-it-nightly::run-a-dec21::epoch-07","outcome":"succeeded","tirionCalls":5,"activeMs":284202,"idleMs":3315798,"startedAtIst":"22 Dec, 05:04 IST","startedAtUtc":"2026-12-21T23:34:35.205Z","events":[{"seq":54,"timeIst":"05:04","timeUtc":"23:34 UTC","kind":"Repro skipped","summary":"brk-bad-1bffa8f3 (Bad input) handled safely.","tone":"skip","entryHashShort":"07a9e341"},{"seq":55,"timeIst":"05:04","timeUtc":"23:34 UTC","kind":"Repro skipped","summary":"brk-sil-184ebbf6 (Silent failure) did not reproduce.","tone":"skip","entryHashShort":"a329d61b"},{"seq":56,"timeIst":"05:05","timeUtc":"23:35 UTC","kind":"Repro proven","summary":"brk-race-130103ce (Double-call \u0026 race) reproduced with a failing test.","tone":"info","entryHashShort":"36fd6112"},{"seq":57,"timeIst":"05:06","timeUtc":"23:36 UTC","kind":"Tirion try #1","summary":"brk-race-130103ce committed adda586f (incomplete).","tone":"skip","entryHashShort":"497f10fe"},{"seq":58,"timeIst":"05:07","timeUtc":"23:37 UTC","kind":"Bailiff blocked","summary":"brk-race-130103ce: baseline-test-delta: Test suite failures increased (0 -\u003e 1)","tone":"blocked","entryHashShort":"5ae6cb49"},{"seq":59,"timeIst":"05:09","timeUtc":"23:39 UTC","kind":"Tirion try #2","summary":"brk-race-130103ce committed 7e407dea (incomplete).","tone":"skip","entryHashShort":"78a68f3d"},{"seq":60,"timeIst":"05:09","timeUtc":"23:39 UTC","kind":"Bailiff blocked","summary":"brk-race-130103ce: baseline-test-delta: Test suite failures increased (0 -\u003e 1)","tone":"blocked","entryHashShort":"06d99c94"}],"tone":"blocked"},{"epochIndex":8,"epochKey":"break-it-nightly::run-a-dec21::epoch-08","outcome":"succeeded","tirionCalls":6,"activeMs":404851,"idleMs":0,"startedAtIst":"22 Dec, 06:04 IST","startedAtUtc":"2026-12-22T00:34:35.220Z","events":[{"seq":64,"timeIst":"06:04","timeUtc":"00:34 UTC","kind":"Repro proven","summary":"brk-sil-18b2fd61 (Silent failure) reproduced with a failing test.","tone":"info","entryHashShort":"71e3e255"},{"seq":65,"timeIst":"06:05","timeUtc":"00:35 UTC","kind":"Tirion try #1","summary":"brk-sil-18b2fd61 committed fdf33123 (failed).","tone":"skip","entryHashShort":"e60dfa52"},{"seq":66,"timeIst":"06:07","timeUtc":"00:37 UTC","kind":"Bailiff approved","summary":"brk-sil-18b2fd61: Passed all 7 checks and SonarCloud gate.","tone":"ok","entryHashShort":"b28e1a99"},{"seq":67,"timeIst":"06:07","timeUtc":"00:37 UTC","kind":"Repro skipped","summary":"brk-race-17f109c6 (Double-call \u0026 race) did not reproduce.","tone":"skip","entryHashShort":"9b19fe58"},{"seq":68,"timeIst":"06:07","timeUtc":"00:37 UTC","kind":"Repro proven","summary":"brk-bad-285d02a2 (Bad input) reproduced with a failing test.","tone":"info","entryHashShort":"190f3b8b"},{"seq":69,"timeIst":"06:09","timeUtc":"00:39 UTC","kind":"Tirion try #1","summary":"brk-bad-285d02a2 committed 1b00882c (completed).","tone":"info","entryHashShort":"90395475"},{"seq":70,"timeIst":"06:09","timeUtc":"00:39 UTC","kind":"Bailiff blocked","summary":"brk-bad-285d02a2: baseline-test-delta: Test suite failures increased (0 -\u003e 6); Passing test count dropped (193 -\u003e 189)","tone":"blocked","entryHashShort":"b74e3604"},{"seq":71,"timeIst":"06:11","timeUtc":"00:41 UTC","kind":"Tirion try #2","summary":"brk-bad-285d02a2 committed dc955711 (incomplete).","tone":"skip","entryHashShort":"0cbc6b31"},{"seq":72,"timeIst":"06:11","timeUtc":"00:41 UTC","kind":"Bailiff blocked","summary":"brk-bad-285d02a2: baseline-test-delta: Test suite failures increased (0 -\u003e 6); Passing test count dropped (193 -\u003e 189)","tone":"blocked","entryHashShort":"767a3863"}],"tone":"ok"}]</script>
+  <script>
+    (function () {
+      var dataEl = document.getElementById('ledger-data');
+      var drawer = document.getElementById('epoch-drawer');
+      var timeline = [];
+      try { timeline = dataEl ? JSON.parse(dataEl.textContent || '[]') : []; } catch (e) { timeline = []; }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function renderEpoch(idx) {
+        if (!drawer || !timeline[idx]) return;
+        var ep = timeline[idx];
+        drawer.textContent = '';
+        var head = el('div', 'drawer-head');
+        var mins = ep.activeMs >= 60000 ? (ep.activeMs / 60000).toFixed(1) + ' min active' : Math.max(1, Math.round(ep.activeMs / 1000)) + ' sec active';
+        var waitText = ep.idleMs > 0 ? ', ' + (ep.idleMs / 60000).toFixed(1) + ' min scheduled wait' : '';
+        head.appendChild(el('span', 'drawer-title', 'Epoch ' + ep.epochIndex + ' (' + ep.startedAtIst + ')'));
+        head.appendChild(el('span', 'drawer-meta', ep.tirionCalls + ' Tirion call(s), ' + mins + waitText));
+        drawer.appendChild(head);
+
+        if (!ep.events || ep.events.length === 0) {
+          drawer.appendChild(el('p', 'empty-note', 'No per-job events recorded for this epoch.'));
+          return;
+        }
+        var list = el('ul', 'drawer-list');
+        for (var i = 0; i < ep.events.length; i++) {
+          var ev = ep.events[i];
+          var li = el('li', 'drawer-row');
+          li.appendChild(el('span', 'mono', ev.timeIst));
+          li.appendChild(el('span', 'drawer-kind tone-' + ev.tone, ev.kind));
+          li.appendChild(el('span', '', ev.summary));
+          li.appendChild(el('span', 'drawer-hash', '#' + ev.entryHashShort));
+          list.appendChild(li);
+        }
+        drawer.appendChild(list);
+      }
+
+      var epochBtns = document.querySelectorAll('.epoch-btn');
+      for (var i = 0; i < epochBtns.length; i++) {
+        epochBtns[i].addEventListener('click', function () {
+          var idx = Number(this.getAttribute('data-epoch-idx'));
+          for (var j = 0; j < epochBtns.length; j++) {
+            var active = j === idx;
+            epochBtns[j].classList.toggle('is-selected', active);
+            epochBtns[j].setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          renderEpoch(idx);
+        });
+      }
+      var defaultIdx = 0;
+      for (var d = 0; d < timeline.length; d++) {
+        if (timeline[d].tone === 'ok') { defaultIdx = d; break; }
+      }
+      if (timeline.length > 0) renderEpoch(defaultIdx);
+
+      var activePack = 'all';
+      var showAll = false;
+      var skipRows = document.querySelectorAll('.skip-row');
+      var filterBtns = document.querySelectorAll('.filter-chip');
+      var searchEl = document.getElementById('skip-search');
+      var toggleBtn = document.getElementById('toggle-skips');
+
+      function applySkipFilter() {
+        var q = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+        var visible = 0;
+        for (var i = 0; i < skipRows.length; i++) {
+          var row = skipRows[i];
+          var packOk = activePack === 'all' || row.getAttribute('data-pack') === activePack;
+          var textOk = !q || (row.getAttribute('data-search') || '').indexOf(q) !== -1;
+          var matched = packOk && textOk;
+          if (!matched) {
+            row.classList.add('is-hidden');
+          } else {
+            row.classList.remove('is-hidden');
+            var withinCap = showAll || q !== '' || activePack !== 'all' || visible < 10;
+            row.classList.toggle('is-extra', !withinCap);
+            visible++;
+          }
+        }
+        if (toggleBtn) {
+          var filtering = q !== '' || activePack !== 'all';
+          toggleBtn.style.display = filtering || visible <= 10 ? 'none' : 'inline-block';
+          toggleBtn.textContent = showAll ? 'Show fewer skipped checks' : 'Show all ' + visible + ' skipped checks';
+        }
+      }
+
+      for (var f = 0; f < filterBtns.length; f++) {
+        filterBtns[f].addEventListener('click', function () {
+          activePack = this.getAttribute('data-pack') || 'all';
+          for (var k = 0; k < filterBtns.length; k++) {
+            filterBtns[k].classList.toggle('is-active', filterBtns[k] === this);
+          }
+          applySkipFilter();
+        });
+      }
+      if (searchEl) searchEl.addEventListener('input', applySkipFilter);
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          showAll = !showAll;
+          applySkipFilter();
+        });
+      }
+
+      var printBtn = document.getElementById('print-btn');
+      if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
+      var copyBtn = document.getElementById('copy-verify');
+      var cmdEl = document.getElementById('verify-cmd');
+      if (copyBtn && cmdEl && navigator.clipboard) {
+        copyBtn.addEventListener('click', function () {
+          navigator.clipboard.writeText(cmdEl.textContent || '').then(function () {
+            copyBtn.textContent = 'Copied';
+            setTimeout(function () { copyBtn.textContent = 'Copy command'; }, 1800);
+          });
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

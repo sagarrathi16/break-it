@@ -399,6 +399,156 @@ describe('Scheduler, Clerk Nightly Roast, Fixer, Bailiff, and TrajectDB', () => 
     }
   });
 
+  it('renders rich editorial Morning Report HTML safely with ledger timeline and XSS escaping', () => {
+    const dir = makeTempDir('break-it-report-html-');
+    const store = new BreakItStore(join(dir, 's.sqlite'));
+    const ledger = new HashChainedLedger(join(dir, 'run.jsonl'));
+    try {
+      store.createRun({
+        runId: 'run-ui-test',
+        kind: 'run_a_shift',
+        baseSha: 'c'.repeat(40),
+        gateConditionsHash: 'd'.repeat(64),
+        vortexStatus: 'unavailable_free_org',
+        startedAtUtc: '2026-12-21T16:34:09.988Z'
+      });
+      store.upsertJob({
+        jobId: 'j-pr-ok',
+        runId: 'run-ui-test',
+        pack: 'bad-input',
+        filePath: 'src/parse.ts',
+        line: 42,
+        symbolName: 'parsePayload',
+        ruleId: 'AST_BAD_INPUT',
+        isPublicExport: true,
+        state: 'verified',
+        baseSha: 'c'.repeat(40)
+      });
+      store.updateJob('j-pr-ok', {
+        headSha: 'e'.repeat(40),
+        proofReceiptId: 'opr-1234',
+        prUrl: 'https://github.com/acme/demo/pull/9'
+      });
+      store.upsertJob({
+        jobId: 'j-pr-race',
+        runId: 'run-ui-test',
+        pack: 'double-call-race',
+        filePath: 'src/cache.ts',
+        line: 12,
+        symbolName: 'refresh',
+        ruleId: 'AST_RACE',
+        isPublicExport: false,
+        state: 'pr_opened',
+        baseSha: 'c'.repeat(40)
+      });
+      store.updateJob('j-pr-race', {
+        headSha: 'f'.repeat(40),
+        proofReceiptId: 'opr-5678'
+      });
+      store.upsertJob({
+        jobId: 'j-q-sonar',
+        runId: 'run-ui-test',
+        pack: 'bad-input',
+        filePath: 'src/config.ts',
+        line: 86,
+        symbolName: 'readConfig',
+        ruleId: 'AST_BAD_INPUT',
+        isPublicExport: false,
+        state: 'quarantined',
+        baseSha: 'c'.repeat(40),
+        skipOrRejectReason: 'sonar_gate_failed: new_coverage=62.5%, requires >=80%'
+      });
+      store.upsertJob({
+        jobId: 'j-q-delta',
+        runId: 'run-ui-test',
+        pack: 'partial-failure-boundary',
+        filePath: 'src/fs.ts',
+        line: 20,
+        symbolName: 'save',
+        ruleId: 'AST_PARTIAL',
+        isPublicExport: false,
+        state: 'quarantined',
+        baseSha: 'c'.repeat(40),
+        skipOrRejectReason: 'baseline-test-delta: failures increased (0 -> 2)'
+      });
+      store.upsertJob({
+        jobId: 'j-q-guard',
+        runId: 'run-ui-test',
+        pack: 'silent-failure',
+        filePath: 'src/guard.ts',
+        line: 11,
+        symbolName: 'run',
+        ruleId: 'AST_EMPTY_CATCH',
+        isPublicExport: false,
+        state: 'rejected',
+        baseSha: 'c'.repeat(40),
+        skipOrRejectReason: 'anti_cheat_violation: <script>alert(1)</script>'
+      });
+      store.upsertJob({
+        jobId: 'j-q-contract',
+        runId: 'run-ui-test',
+        pack: 'bad-input',
+        filePath: 'src/api.ts',
+        line: 9,
+        symbolName: 'call',
+        ruleId: 'AST_BAD_INPUT',
+        isPublicExport: true,
+        state: 'rejected',
+        baseSha: 'c'.repeat(40),
+        skipOrRejectReason: 'public contract changed unexpectedly'
+      });
+      for (let i = 0; i < 12; i++) {
+        store.upsertJob({
+          jobId: `j-skip-${i}`,
+          runId: 'run-ui-test',
+          pack: i % 2 === 0 ? 'silent-failure' : 'double-call-race',
+          filePath: `src/skip-${i}.ts`,
+          line: i + 1,
+          symbolName: `fn${i}`,
+          ruleId: 'AST_SKIP',
+          isPublicExport: false,
+          state: 'benign_skip',
+          baseSha: 'c'.repeat(40),
+          skipOrRejectReason: 'Target handled input safely'
+        });
+      }
+
+      ledger.append('epoch_started', { runId: 'run-ui-test', epochIndex: 0, epochKey: 'ep-0' });
+      ledger.append('breaker_repro', { jobId: 'j-pr-ok', pack: 'bad-input', status: 'proven_bug' });
+      ledger.append('fixer_attempt', { jobId: 'j-pr-ok', attempt: 1, branchName: 'break-it/j-pr-ok', headSha: 'e'.repeat(40), outcome: 'completed' });
+      ledger.append('bailiff_verdict', { jobId: 'j-pr-ok', approved: true, failedGates: [] });
+      ledger.append('breaker_repro', { jobId: 'j-q-sonar', pack: 'bad-input', status: 'already_safe' });
+      ledger.append('bailiff_verdict', { jobId: 'j-q-sonar', approved: false, failureReason: 'sonar_gate_failed', failedGates: ['sonar-quality-gate'] });
+      ledger.append('epoch_finished', { runId: 'run-ui-test', epochIndex: 0, activeMs: 90_000, tirionCalls: 3, outcome: 'succeeded' });
+      ledger.append('scheduler_idle_until_epoch', { runId: 'run-ui-test', epochIndex: 0, idleMs: 3_500_000 });
+
+      const report = compileMorningReport({
+        run: store.getRun('run-ui-test')!,
+        jobs: store.listJobs('run-ui-test'),
+        epochs: [],
+        ledgerEntries: ledger.readAll(),
+        anchor: ledger.getAnchor(),
+        ledgerFilename: 'night-shift-run-ui-test.jsonl'
+      });
+
+      expect(report.html).toContain('Open draft PR #9');
+      expect(report.html).toContain('https://github.com/acme/demo');
+      expect(report.html).toContain('SonarCloud gate blocked');
+      expect(report.html).toContain('Test regression blocked');
+      expect(report.html).toContain('Guardrail blocked');
+      expect(report.html).toContain('Contract check blocked');
+      expect(report.html).toContain('Show all 12 skipped checks');
+      expect(report.html).toContain('id="ledger-data"');
+      expect(report.html).toContain('break-it/j-pr-ok');
+      expect(report.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(report.html).not.toContain('<script>alert(1)</script>');
+      expect(report.markdown).toContain('https://github.com/acme/demo');
+      expect(report.markdown).toContain('12');
+    } finally {
+      store.close();
+    }
+  });
+
   it('blocks protected files & anti-cheat in Bailiff, runs Fixer adapter, and exports TrajectDB eval case', async () => {
     const dir = makeTempDir('break-it-bailiff-');
     const repoDir = join(dir, 'repo');

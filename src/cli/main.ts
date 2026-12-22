@@ -323,13 +323,15 @@ async function runShiftCommand(flags: Record<string, string | boolean>, isResume
     });
 
     const refreshedRun = store.getRun(runId)!;
+    const repoSlugForReport = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
     const report = compileMorningReport({
       run: refreshedRun,
       jobs: store.listJobs(runId),
       epochs: store.listPatrolEpochs(runId),
       ledgerEntries: ledger.readAll(),
       anchor: ledger.getAnchor(),
-      ledgerFilename: `night-shift-${runId}.jsonl`
+      ledgerFilename: `night-shift-${runId}.jsonl`,
+      targetRepoUrl: repoSlugForReport ? `https://github.com/${repoSlugForReport}` : undefined
     });
     const written = writeMorningReportFiles(reportsDir, report);
     console.log(report.ansi);
@@ -359,13 +361,15 @@ function runReport(flags: Record<string, string | boolean>): number {
     if (!check.valid) {
       console.error(`Ledger verification warning: ${check.reason}`);
     }
+    const repoSlugForReport = getStringFlag(flags, 'repo-slug') ?? process.env.TARGET_REPO_SLUG;
     const report = compileMorningReport({
       run,
       jobs: store.listJobs(runId),
       epochs: store.listPatrolEpochs(runId),
       ledgerEntries: ledger.readAll(),
       anchor: ledger.getAnchor(),
-      ledgerFilename
+      ledgerFilename,
+      targetRepoUrl: repoSlugForReport ? `https://github.com/${repoSlugForReport}` : undefined
     });
     const written = writeMorningReportFiles(reportsDir, report);
     console.log(report.ansi);
